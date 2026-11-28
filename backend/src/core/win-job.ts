@@ -18,13 +18,26 @@ import { fileURLToPath } from 'url';
  */
 
 /**
- * The exact `cmd /d /s /c "<...>"` payload. Mirrors Node's own win32 shell:true
- * construction: command + args joined by spaces with NO per-arg re-quoting, wrapped
- * as a single verbatim string by the wrapper. Reproducing that byte-for-byte keeps
- * the CLI's argv identical to the pre-job spawn (chat args are simple tokens).
+ * Quotes an argument that holds whitespace, so cmd.exe and the CLI's own argv parser keep it
+ * as one argument (a file path under `C:\Users\John Doe` is the case that needs it). Trailing
+ * backslashes are doubled so the closing quote is not read as escaped.
+ *
+ * An argument containing `"` is left alone: cmd.exe toggles its quoting on every `"`, so no
+ * escaping survives both parsers reliably. Such values must not go on the command line at all;
+ * see {@link writeWin32McpConfigFile} in claude-process for how `--mcp-config` JSON avoids it.
+ */
+export function quoteWin32Arg(arg: string): string {
+  if (!/\s/.test(arg) || arg.includes('"')) return arg;
+  return `"${arg.replace(/(\\+)$/, '$1$1')}"`;
+}
+
+/**
+ * The exact `cmd /d /s /c "<...>"` payload: command + args joined by spaces, as Node's
+ * own win32 shell:true does, with arguments that hold whitespace quoted (see
+ * {@link quoteWin32Arg}). Simple tokens pass through byte-for-byte.
  */
 export function buildWin32CmdLine(command: string, args: string[]): string {
-  return [command, ...args].join(' ');
+  return [command, ...args.map(quoteWin32Arg)].join(' ');
 }
 
 /** Absolute path to the shipped wrapper, resolved next to the running bundle. */
@@ -143,10 +156,11 @@ export function spawnWin32JobCli(
   const wrapper = jobWrapperPath();
   if (!existsSync(wrapper)) {
     console.error('[node-backend]', `Job wrapper not found at ${wrapper} — spawning without a job (orphan guard degraded)`);
-    return cpSpawn(command, args, { ...consoleSafeExecOptions(options), shell: true });
+    // shell:true joins args with spaces and quotes nothing, so quote them here as the wrapper path does.
+    return cpSpawn(command, args.map(quoteWin32Arg), { ...consoleSafeExecOptions(options), shell: true });
   }
   if (!powerShellUsable) {
-    return cpSpawn(command, args, { ...consoleSafeExecOptions(options), shell: true });
+    return cpSpawn(command, args.map(quoteWin32Arg), { ...consoleSafeExecOptions(options), shell: true });
   }
   return cpSpawn(
     'powershell.exe',

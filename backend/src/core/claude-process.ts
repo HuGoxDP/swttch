@@ -1,4 +1,8 @@
 import type { ChildProcess } from 'child_process';
+import { randomUUID } from 'crypto';
+import { mkdir, rm, writeFile } from 'fs/promises';
+import { join } from 'path';
+import { ccgHomeDir } from '../config/ccg-home';
 import type { ConnectionManager } from '../ws/connection-manager';
 import type { Bridge } from '../bridge/bridge-interface';
 import { Claude } from './claude';
@@ -548,6 +552,25 @@ export function buildSessionMcpArgs(
   return ['--mcp-config', JSON.stringify({ mcpServers })];
 }
 
+/**
+ * Windows only: moves inline `--mcp-config` JSON into a file and passes its path, the CLI's
+ * other documented form of the flag. On win32 the chat CLI is started through cmd.exe, which
+ * strips the JSON's `"` characters, so the CLI received `{mcpServers:{...}}` and reported it as
+ * a config file that does not exist. Returns the args to use and the file to delete once the CLI
+ * exits (null when nothing was written).
+ */
+export async function writeWin32McpConfigFile(
+  args: string[],
+): Promise<{ args: string[]; file: string | null }> {
+  if (args[0] !== '--mcp-config' || args.length !== 2) return { args, file: null };
+  const dir = join(ccgHomeDir(), 'mcp-config');
+  await mkdir(dir, { recursive: true });
+  // One file per spawn, so an exiting CLI never deletes the file a restarted one is about to read.
+  const file = join(dir, `${randomUUID()}.json`);
+  await writeFile(file, args[1], 'utf-8');
+  return { args: ['--mcp-config', file], file };
+}
+
 // result 이벤트 수신 여부 추적 (비정상 종료 시 에러 전파 판단용)
 const sessionsWithResult = new Set<string>();
 
@@ -891,65 +914,92 @@ export async function ensureClaudeProcess(
   const installedSessionMcp = process.env.SWTTCH_SESSION_MCP_BIN
     ? null
     : await resolveInstalledSessionMcp(workingDir).catch(() => null);
-  args.push(...buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp));
+  const sessionMcp = process.platform === 'win32'
+    ? await writeWin32McpConfigFile(buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp))
+    : { args: buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp), file: null };
+  args.push(...sessionMcp.args);
+
+  // The win32 config file holds this session's id and exists from here on. Its cleanup is
+  // idempotent and reachable on every way the spawn can end: a child event, or a throw / failed
+  // await before any child event can fire (spawnAuthed does async work before it returns a child).
+  let mcpConfigRemoved = false;
+  const cleanupMcpConfig = (): void => {
+    if (!sessionMcp.file || mcpConfigRemoved) return;
+    mcpConfigRemoved = true;
+    void rm(sessionMcp.file, { force: true }).catch(() => {});
+  };
+
+  let stderrBuffer = '';
 
   console.error('[node-backend]', `Command: ${Claude.command} ${args.join(' ')}`);
 
   // spawnAuthed strips inherited OAuth tokens (e.g. from Claude Desktop spawning the IDE) so
   // the CLI falls through to its refreshable keychain auth. Centralized in Claude so chat and
   // `auth status` strip identically; user-pinned / ANTHROPIC_API_KEY env is preserved there.
-  const proc = await Claude.spawnAuthed(args, workingDir, {
-    cwd: workingDir,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    // POSIX: detach the CLI into its own process group so every kill path can take
-    // down the WHOLE tree at once (Claude.killTree signals -pid: the CLI plus its
-    // subagent shells and background tasks). Trade-off: a detached CLI no longer
-    // shares the terminal's process group, so it stops receiving the terminal's
-    // SIGHUP alongside the backend — server.ts compensates with its own SIGHUP
-    // handler (graceful shutdownAll). Keep those two in sync.
-    detached: process.platform !== 'win32',
-    env: {
-      TERM: 'dumb',
-      CI: 'true',
-      CLAUDECODE: undefined,
-      ...buildCheckpointingEnv(claudeSettings),
-      ...buildArtifactEnv(process.env, claudeSettings),
-      ...buildAttachmentsEnv(),
-      ...buildEntrypointEnv(process.env, claudeSettings),
-    },
-    // win32: route this long-lived chat CLI through a Job Object wrapper so its
-    // whole tree (incl. MSYS/git-bash workers that escape taskkill /F /T) dies with
-    // the backend. POSIX uses the detached process-group above instead.
-  }, targetSessionId);
+  let proc: ChildProcess;
+  try {
+    proc = await Claude.spawnAuthed(args, workingDir, {
+      cwd: workingDir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      // POSIX: detach the CLI into its own process group so every kill path can take
+      // down the WHOLE tree at once (Claude.killTree signals -pid: the CLI plus its
+      // subagent shells and background tasks). Trade-off: a detached CLI no longer
+      // shares the terminal's process group, so it stops receiving the terminal's
+      // SIGHUP alongside the backend — server.ts compensates with its own SIGHUP
+      // handler (graceful shutdownAll). Keep those two in sync.
+      detached: process.platform !== 'win32',
+      env: {
+        TERM: 'dumb',
+        CI: 'true',
+        CLAUDECODE: undefined,
+        ...buildCheckpointingEnv(claudeSettings),
+        ...buildArtifactEnv(process.env, claudeSettings),
+        ...buildAttachmentsEnv(),
+        ...buildEntrypointEnv(process.env, claudeSettings),
+      },
+      // win32: route this long-lived chat CLI through a Job Object wrapper so its
+      // whole tree (incl. MSYS/git-bash workers that escape taskkill /F /T) dies with
+      // the backend. POSIX uses the detached process-group above instead.
+    }, targetSessionId);
 
-  let stderrBuffer = '';
+    if (sessionMcp.file) {
+      proc.once('exit', cleanupMcpConfig);
+      proc.once('error', cleanupMcpConfig);
+      // Node does not guarantee `exit` after `error`, and a killed child can end with only
+      // `close`. Every event funnels into the same idempotent removal.
+      proc.once('close', cleanupMcpConfig);
+    }
 
-  // spawn 완료까지 대기 (sendMessageToProcess가 안전하게 stdin write 가능하도록)
-  await new Promise<void>((resolve, reject) => {
-    proc.on('spawn', () => {
-      console.error('[node-backend]', `Claude CLI spawned with PID: ${proc.pid}`);
-      resolve();
-    });
-    proc.on('error', (err) => {
-      console.error('[node-backend]', 'Failed to start Claude CLI:', err);
-      // No trackError here: this rejects the awaited spawn promise, so it propagates
-      // up through ensureClaudeProcess → sendMessageHandler → the ws-server handler
-      // boundary, which reports it once via reportBackendError. Reporting here too
-      // would double-count.
-      connections.broadcastToSession(targetSessionId, MessageType.SERVICE_ERROR, {
-        type: MessageType.SPAWN_ERROR,
-        reason: err.message,
-        error: err.message,
+    // spawn 완료까지 대기 (sendMessageToProcess가 안전하게 stdin write 가능하도록)
+    await new Promise<void>((resolve, reject) => {
+      proc.on('spawn', () => {
+        console.error('[node-backend]', `Claude CLI spawned with PID: ${proc.pid}`);
+        resolve();
       });
-      connections.broadcastToSession(targetSessionId, MessageType.STREAM_END);
+      proc.on('error', (err) => {
+        console.error('[node-backend]', 'Failed to start Claude CLI:', err);
+        // No trackError here: this rejects the awaited spawn promise, so it propagates
+        // up through ensureClaudeProcess → sendMessageHandler → the ws-server handler
+        // boundary, which reports it once via reportBackendError. Reporting here too
+        // would double-count.
+        connections.broadcastToSession(targetSessionId, MessageType.SERVICE_ERROR, {
+          type: MessageType.SPAWN_ERROR,
+          reason: err.message,
+          error: err.message,
+        });
+        connections.broadcastToSession(targetSessionId, MessageType.STREAM_END);
 
-      const session = connections.getSession(targetSessionId);
-      if (session) {
-        connections.setProcess(targetSessionId, null);
-      }
-      reject(err);
+        const session = connections.getSession(targetSessionId);
+        if (session) {
+          connections.setProcess(targetSessionId, null);
+        }
+        reject(err);
+      });
     });
-  });
+  } catch (err) {
+    cleanupMcpConfig();
+    throw err;
+  }
 
   // 성공적으로 spawn됨 → 다음 재시작 시 --resume 사용
   spawnedSessions.add(targetSessionId);

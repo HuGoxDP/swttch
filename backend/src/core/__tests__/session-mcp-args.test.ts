@@ -1,5 +1,45 @@
-import { describe, it, expect } from 'vitest';
-import { buildSessionMcpArgs } from '../claude-process';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtemp, readFile, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join, dirname } from 'path';
+import { buildSessionMcpArgs, writeWin32McpConfigFile } from '../claude-process';
+
+// On win32 the chat CLI starts through cmd.exe, which strips the `"` from inline JSON, so the
+// config goes in a file and only its path reaches the command line.
+describe('writeWin32McpConfigFile', () => {
+  let home: string;
+  const previousHome = process.env.CCG_HOME;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), 'ccg-mcp-config-'));
+    process.env.CCG_HOME = home;
+  });
+
+  afterEach(async () => {
+    if (previousHome === undefined) delete process.env.CCG_HOME;
+    else process.env.CCG_HOME = previousHome;
+    await rm(home, { recursive: true, force: true });
+  });
+
+  it('writes the JSON to a file under CCG_HOME and passes the file path instead', async () => {
+    const json = JSON.stringify({ mcpServers: { a: { command: 'C:\\Program Files\\nodejs\\node.exe' } } });
+    const { args, file } = await writeWin32McpConfigFile(['--mcp-config', json]);
+    expect(file).not.toBeNull();
+    expect(args).toEqual(['--mcp-config', file]);
+    expect(dirname(file!)).toBe(join(home, 'mcp-config'));
+    expect(await readFile(file!, 'utf-8')).toBe(json);
+  });
+
+  it('gives each spawn its own file, so an exiting CLI never deletes the one a restarted CLI reads', async () => {
+    const a = await writeWin32McpConfigFile(['--mcp-config', '{}']);
+    const b = await writeWin32McpConfigFile(['--mcp-config', '{}']);
+    expect(a.file).not.toBe(b.file);
+  });
+
+  it('passes through args that carry no --mcp-config, writing nothing', async () => {
+    expect(await writeWin32McpConfigFile([])).toEqual({ args: [], file: null });
+  });
+});
 
 // The session-management MCP is handed to the CLI the documented way (`--mcp-config`), and only
 // when a host that ships it says where it is. Plugin and standalone runs never set the variable,

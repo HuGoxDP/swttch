@@ -45,6 +45,20 @@ describe('buildWin32CmdLine', () => {
   it('returns the bare command when there are no args', () => {
     expect(buildWin32CmdLine('claude', [])).toBe('claude');
   });
+
+  it('quotes an argument that holds a space, so a path under a user folder with a space stays one argument', () => {
+    expect(buildWin32CmdLine('claude', ['--mcp-config', 'C:\\Users\\John Doe\\.claude-code-gui\\mcp-config\\a.json'])).toBe(
+      'claude --mcp-config "C:\\Users\\John Doe\\.claude-code-gui\\mcp-config\\a.json"',
+    );
+  });
+
+  it('doubles trailing backslashes inside the quotes, so the closing quote is not read as escaped', () => {
+    expect(buildWin32CmdLine('claude', ['C:\\My Dir\\'])).toBe('claude "C:\\My Dir\\\\"');
+  });
+
+  it('leaves an argument containing a quote as it is, since no escaping survives cmd.exe', () => {
+    expect(buildWin32CmdLine('claude', ['{"a": 1}'])).toBe('claude {"a": 1}');
+  });
 });
 
 // The PowerShell check keeps its answer in module state, so each test loads the module
