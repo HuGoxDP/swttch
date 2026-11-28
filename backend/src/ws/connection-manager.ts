@@ -80,6 +80,18 @@ interface SessionRecord {
    * finished turn as running to every page reloaded in the minutes after it.
    */
   turnStartedAt: number;
+  /**
+   * Whether a turn was started that has no `result` yet: a message was handed to the CLI, or the CLI began one by
+   * itself. What [stopIdleSessions] asks. Not [cliTurnOpen], which the notices trailing a `result` reopen
+   * (`command_lifecycle/completed`, a reply to a control request): they follow every answer, so by that flag a
+   * session that had answered once was never idle again (#761).
+   */
+  turnUnanswered: boolean;
+  /**
+   * The CLI scheduled work for itself (`CronCreate`, `ScheduleWakeup`). The schedule lives in the process, so it is
+   * kept until that process is gone.
+   */
+  holdsScheduledWork: boolean;
   /** When the CLI last emitted an event, for judging a turn that went quiet. */
   lastCliEventAt: number;
   /**
@@ -151,6 +163,12 @@ interface SessionRecord {
 }
 
 interface ClientRecord {
+  /**
+   * Which view of the panel this connection is, as the IDE named it on the page URL
+   * (`viewId`). A split tab shows one panelId in two views, and a key or a drop belongs
+   * to one of them. Null for a browser client, or a page that did not say.
+   */
+  viewId: string | null;
   subscribedSessionId: string | null;
   /**
    * The effort level picked on this connection while its chat had no session yet (nothing sent), waiting
@@ -207,6 +225,27 @@ export interface ConnectionStats {
   panelIds: string[];
 }
 
+/**
+ * Whether a CLI event says a turn is under way: the `system/init` every turn begins with (also the ones the CLI starts
+ * itself), or the main conversation speaking. A sub-agent's messages carry `parent_tool_use_id` and are left out: one
+ * working on after the answer ended has no `result` of its own, and is counted as background work instead.
+ */
+function startsTurn(event: Record<string, unknown>): boolean {
+  if (event.parent_tool_use_id) return false;
+  if (event.type === 'system') return event.subtype === 'init';
+  return event.type === 'assistant' || event.type === 'stream_event' || event.type === 'user';
+}
+
+/** The tools that leave a timer inside the CLI process. */
+const SCHEDULING_TOOLS = new Set(['CronCreate', 'ScheduleWakeup']);
+
+function schedulesWork(event: Record<string, unknown>): boolean {
+  if (event.type !== 'assistant') return false;
+  const content = (event.message as { content?: unknown } | undefined)?.content;
+  if (!Array.isArray(content)) return false;
+  return content.some((block) => block?.type === 'tool_use' && SCHEDULING_TOOLS.has(block.name));
+}
+
 export class ConnectionManager {
   private connectionMap = new Map<string, WebSocket>();
   private loopbacks = new Map<string, (type: string, payload: Record<string, unknown>) => void>();
@@ -214,6 +253,23 @@ export class ConnectionManager {
   private sessionRegistry = new Map<string, SessionRecord>();
   private cleanupTimers = new Map<string, NodeJS.Timeout>();
   private idleShutdownTimer: NodeJS.Timeout | null = null;
+  /**
+   * Every session CLI this manager was handed that has not reported `close` yet.
+   *
+   * Kept apart from the session registry on purpose. A session drops its process, or leaves
+   * the registry, as soon as the CLI is signalled (shutdownAll, the abandoned-session
+   * cleanup, a reclaim), while the CLI itself takes longer to leave. Shutdown has to wait
+   * for exactly those, and to sweep them if they do not go.
+   */
+  private unclosedProcesses = new Set<ChildProcess>();
+  /**
+   * What the idle timer runs. The server hands in its own shutdown, which waits for the
+   * CLIs it signals; on its own this manager can only signal them and exit.
+   */
+  private idleShutdownHandler: () => void = () => {
+    this.shutdownAll();
+    process.exit(0);
+  };
   /**
    * Idle-shutdown gate ("keep backend running"). While true the backend never
    * schedules its zero-connection self-shutdown.
@@ -228,10 +284,12 @@ export class ConnectionManager {
    * clamp).
    */
   private keepAlive: boolean;
-  // Secondary index for O(1) panelId → connectionId resolution. Panel ↔ connection
-  // is 1:1 (one JCEF browser per IDE panel, one /ws socket per browser), so this
-  // map is always in sync with the panelId stored on each ClientRecord.
-  private panelIdIndex = new Map<string, string>();
+  // Secondary index for O(1) panelId → connection resolution, in sync with the panelId stored
+  // on each ClientRecord. A panelId is NOT unique to one connection: splitting an editor tab shows
+  // the same panel in a second JCEF browser with its own /ws socket (#48), so each entry lists
+  // every live connection of the panel. Panel-scoped pushes go to the last one in the list,
+  // which is the view that connected or reported focus most recently.
+  private panelIdIndex = new Map<string, string[]>();
   // Editor context awaiting a webview connection. Replayed to the first
   // connection that arrives within PENDING_EDITOR_CONTEXT_TTL_MS, then cleared.
   private pendingEditorContext: PendingEditorContext | null = null;
@@ -265,11 +323,14 @@ export class ConnectionManager {
     env: ClientEnv = ClientEnv.BROWSER,
     panelId: string | null = null,
     origin: string | null = null,
+    viewId: string | null = null,
   ): string {
     const connectionId = `conn-${++this.nextId}-${Date.now()}`;
     this.connectionMap.set(connectionId, ws);
-    this.clientMap.set(connectionId, { subscribedSessionId: null, env, panelId, nativeDropStash: null, origin, hiddenSince: null });
-    if (panelId) this.panelIdIndex.set(panelId, connectionId);
+    this.clientMap.set(connectionId, { subscribedSessionId: null, env, panelId, viewId, nativeDropStash: null, origin, hiddenSince: null });
+    if (panelId) {
+      this.panelIdIndex.set(panelId, [...(this.panelIdIndex.get(panelId) ?? []), connectionId]);
+    }
     this.cancelIdleShutdown('new connection received');
     console.error(
       '[node-backend]',
@@ -355,8 +416,16 @@ export class ConnectionManager {
    * Record the panelId whose webview just gained focus (PANEL_FOCUSED) as the new
    * top of the focus stack. Prunes dead panels and de-dupes this id first, so the
    * stack stays live and ordered most-recent-last without unbounded growth.
+   *
+   * [connectionId] is the view that reported. A panel shown by two views gets its
+   * panel-scoped pushes on the one focused last, so a key pressed in one split acts
+   * there and not in the other.
    */
-  setLastFocusedPanelId(panelId: string): void {
+  setLastFocusedPanelId(panelId: string, connectionId?: string): void {
+    const views = this.panelIdIndex.get(panelId);
+    if (connectionId && views?.includes(connectionId)) {
+      this.panelIdIndex.set(panelId, [...views.filter((id) => id !== connectionId), connectionId]);
+    }
     this.lastFocusedPanelIdStack = this.lastFocusedPanelIdStack.filter(
       (id) => id !== panelId && this.panelIdIndex.has(id),
     );
@@ -385,7 +454,7 @@ export class ConnectionManager {
   getRevealTarget(): { kind: 'jcef'; panelId: string } | { kind: 'browser' } | { kind: 'none' } {
     const panelId = this.getLastFocusedPanelId();
     if (!panelId) return { kind: 'none' };
-    const connectionId = this.panelIdIndex.get(panelId);
+    const connectionId = this.getConnectionIdByPanelId(panelId);
     const env = connectionId ? this.clientMap.get(connectionId)?.env : undefined;
     if (env === ClientEnv.JETBRAINS) return { kind: 'jcef', panelId };
     if (env === ClientEnv.BROWSER) return { kind: 'browser' };
@@ -403,7 +472,7 @@ export class ConnectionManager {
   routeToFocusedOrBroadcast(type: string, payload: Record<string, unknown> = {}): void {
     const panelId = this.getLastFocusedPanelId();
     if (panelId) {
-      const connectionId = this.panelIdIndex.get(panelId);
+      const connectionId = this.getConnectionIdByPanelId(panelId);
       if (connectionId && this.connectionMap.has(connectionId)) {
         this.sendTo(connectionId, type, payload);
         return;
@@ -412,8 +481,8 @@ export class ConnectionManager {
     this.broadcastToAll(type, payload);
   }
 
-  setNativeDropStash(panelId: string, entries: NativeDropEntry[]): boolean {
-    const connectionId = this.panelIdIndex.get(panelId);
+  setNativeDropStash(panelId: string, entries: NativeDropEntry[], viewId?: string): boolean {
+    const connectionId = this.getConnectionIdByPanelId(panelId, viewId);
     if (!connectionId) return false;
     const record = this.clientMap.get(connectionId);
     if (!record) return false;
@@ -443,8 +512,8 @@ export class ConnectionManager {
    * the same drop would attach the file twice — once from here and once when
    * the page's flush replays what CEF left behind.
    */
-  deliverNativeDrop(panelId: string, entries: NativeDropEntry[]): boolean {
-    const connectionId = this.panelIdIndex.get(panelId);
+  deliverNativeDrop(panelId: string, entries: NativeDropEntry[], viewId?: string): boolean {
+    const connectionId = this.getConnectionIdByPanelId(panelId, viewId);
     if (!connectionId) return false;
     const record = this.clientMap.get(connectionId);
     if (!record) return false;
@@ -454,12 +523,19 @@ export class ConnectionManager {
   }
 
   /**
-   * Resolve a panelId (assigned by Kotlin on JCEF browser creation) back to its
-   * webview connection. Panel ↔ connection is 1:1 since each panel hosts one
-   * JCEF browser that opens one /ws socket.
+   * Resolve a panelId (assigned by Kotlin on JCEF browser creation) back to a
+   * webview connection. A split editor tab has several, see [panelIdIndex].
+   *
+   * Without [viewId] this is the view that connected or was focused last. With it, the
+   * newest connection of that view; failing that, a connection that never said which view
+   * it is. Another named view is never answered, so a key or a drop meant for one split
+   * does not act in the other.
    */
-  getConnectionIdByPanelId(panelId: string): string | null {
-    return this.panelIdIndex.get(panelId) ?? null;
+  getConnectionIdByPanelId(panelId: string, viewId?: string): string | null {
+    const newestFirst = [...(this.panelIdIndex.get(panelId) ?? [])].reverse();
+    if (!viewId) return newestFirst[0] ?? null;
+    const viewOf = (id: string) => this.clientMap.get(id)?.viewId ?? null;
+    return newestFirst.find((id) => viewOf(id) === viewId) ?? newestFirst.find((id) => viewOf(id) === null) ?? null;
   }
 
   /**
@@ -494,7 +570,7 @@ export class ConnectionManager {
   ): { connectionId: string; needsSessionSwitch: boolean } | null {
     const session = this.sessionRegistry.get(sessionId);
     const reservationConn = reservationPanelId
-      ? (this.panelIdIndex.get(reservationPanelId) ?? null)
+      ? this.getConnectionIdByPanelId(reservationPanelId)
       : null;
 
     // 1. Already subscribed to this session (no switch needed).
@@ -518,7 +594,7 @@ export class ConnectionManager {
     // 3. Fall back to the most-recently-focused live tab → switch it.
     const focusedPanelId = this.getLastFocusedPanelId();
     if (focusedPanelId) {
-      const connId = this.panelIdIndex.get(focusedPanelId);
+      const connId = this.getConnectionIdByPanelId(focusedPanelId);
       if (connId && this.connectionMap.has(connId)) {
         return { connectionId: connId, needsSessionSwitch: true };
       }
@@ -589,8 +665,12 @@ export class ConnectionManager {
     this.unsubscribe(connectionId);
     const record = this.clientMap.get(connectionId);
     if (record?.panelId) {
-      this.panelIdIndex.delete(record.panelId);
-      // The panel's connection is gone; prune it (and any other now-stale ids)
+      // Only this connection leaves the index: the panel stays reachable while another of
+      // its views is still open (#753).
+      const remaining = (this.panelIdIndex.get(record.panelId) ?? []).filter((id) => id !== connectionId);
+      if (remaining.length > 0) this.panelIdIndex.set(record.panelId, remaining);
+      else this.panelIdIndex.delete(record.panelId);
+      // If that was the panel's last connection, prune it (and any other now-stale ids)
       // from the focus stack so the top surfaces the next live panel — this is
       // exactly what makes "focus the panel focused before the dead one" work.
       this.pruneDeadFocus();
@@ -680,6 +760,9 @@ export class ConnectionManager {
       else if ((payload.type === 'assistant' || payload.type === 'stream_event') && session.turnStartedAt === 0) {
         session.turnStartedAt = now;
       }
+      if (payload.type === 'result') session.turnUnanswered = false;
+      else if (startsTurn(payload)) session.turnUnanswered = true;
+      if (schedulesWork(payload)) session.holdsScheduledWork = true;
     }
 
     const message: IPCMessage = {
@@ -825,6 +908,19 @@ export class ConnectionManager {
     this.getOrCreateSession(sessionId).openRequests.set(requestId, event);
   }
 
+  /**
+   * The open request the CLI raised for one tool call, as `{ requestId, event }`. A screen of another backend knows a
+   * card only by its tool call (it was drawn from the transcript, which has no request numbers), so an answer it hands
+   * over is matched to the request this way.
+   */
+  findOpenRequestByToolUseId(sessionId: string, toolUseId: string): { requestId: string; event: Record<string, unknown> } | undefined {
+    for (const [requestId, event] of this.sessionRegistry.get(sessionId)?.openRequests ?? []) {
+      const request = event.request as Record<string, unknown> | undefined;
+      if (request?.tool_use_id === toolUseId) return { requestId, event };
+    }
+    return undefined;
+  }
+
   /** The request was answered or cancelled; it no longer needs a card. */
   forgetOpenRequest(sessionId: string, requestId: unknown): void {
     if (typeof requestId !== 'string') return;
@@ -904,6 +1000,12 @@ export class ConnectionManager {
     this.cleanupTimers.set(sessionId, timer);
   }
 
+  /** A message was handed to this session's CLI: its turn is open from now, before the CLI has said a word. */
+  noteTurnStarted(sessionId: string): void {
+    const session = this.sessionRegistry.get(sessionId);
+    if (session) session.turnUnanswered = true;
+  }
+
   /**
    * A screen reporting whether it is showing. Only the first report of a hidden stretch is
    * kept, so the clock of "hidden for how long" is not restarted by a repeated report.
@@ -928,7 +1030,7 @@ export class ConnectionManager {
     const ids: string[] = [];
     for (const session of this.sessionRegistry.values()) {
       if (!session.process || session.subscribers.size === 0) continue;
-      if (session.cliTurnOpen || now - session.lastCliEventAt < quietMs) continue;
+      if (session.turnUnanswered || session.holdsScheduledWork || now - session.lastCliEventAt < quietMs) continue;
       if (session.openRequests.size > 0) continue;
       let everyScreenHidden = true;
       for (const connectionId of session.subscribers) {
@@ -1085,9 +1187,12 @@ export class ConnectionManager {
     // One whose program answered and that the person has not looked at since is unread, which is `done`.
     for (const sessionId of this.externalDone) if (activity[sessionId] === undefined) activity[sessionId] = SessionActivity.Done;
     for (const session of this.sessionRegistry.values()) {
-      if (session.activity !== SessionActivity.Idle) {
-        activity[session.sessionId] = session.activity;
-      }
+      if (session.activity === SessionActivity.Idle) continue;
+      // A tab here that sent a message the backend of another window holds ends the turn it opened as soon as the
+      // message is handed over, which reads as a finished turn (`done`). The turn is still running over there, so
+      // that `done` must not take the running state away: it is unread only once the other program stops working.
+      if (session.activity === SessionActivity.Done && activity[session.sessionId] === SessionActivity.Running) continue;
+      activity[session.sessionId] = session.activity;
     }
     return activity;
   }
@@ -1100,6 +1205,20 @@ export class ConnectionManager {
 
   /** Sessions another program ran whose last response the person has not looked at. */
   private externalDone = new Set<string>();
+
+  /**
+   * Sessions whose CLI the backend of another IDE window holds (and can be reached): this backend only watches them.
+   * A tab here hands what the person does (a message, a stop, an answer) to that backend instead of acting itself.
+   */
+  private heldElsewhere = new Set<string>();
+
+  /** Mark a session as held by another window's backend (or not), and tell every connection when that moved. */
+  setHeldElsewhere(sessionId: string, held: boolean): void {
+    if (this.heldElsewhere.has(sessionId) === held) return;
+    if (held) this.heldElsewhere.add(sessionId);
+    else this.heldElsewhere.delete(sessionId);
+    this.announceSessions();
+  }
 
   /** Mark a session another program ran as unread (or read), and tell every connection when that moved. */
   setExternalDone(sessionId: string, unread: boolean): void {
@@ -1153,8 +1272,8 @@ export class ConnectionManager {
   }
 
   /** The whole session-list picture, as one payload. */
-  getSessionActivityPayload(): { activity: SessionActivityMap; open: string[] } {
-    return { activity: this.getSessionActivity(), open: this.getOpenSessionIds() };
+  getSessionActivityPayload(): { activity: SessionActivityMap; open: string[]; heldElsewhere: string[] } {
+    return { activity: this.getSessionActivity(), open: this.getOpenSessionIds(), heldElsewhere: [...this.heldElsewhere] };
   }
 
   /**
@@ -1294,6 +1413,8 @@ export class ConnectionManager {
         thinkingDisplay: null,
         accountId: null,
         openRequests: new Map(),
+        turnUnanswered: false,
+        holdsScheduledWork: false,
       };
       this.sessionRegistry.set(sessionId, session);
     }
@@ -1305,12 +1426,15 @@ export class ConnectionManager {
   setProcess(sessionId: string, proc: ChildProcess | null): void {
     const session = this.getOrCreateSession(sessionId);
     session.process = proc;
+    if (proc) this.trackUntilClosed(proc);
     // The recorded permission mode describes the LIVE process, so it dies with it.
     // Leaving a stale mode behind would make the next spawn look like a no-op change.
     if (!proc) {
       session.inputMode = null;
       session.cliTurnOpen = false;
       session.turnStartedAt = 0;
+      session.turnUnanswered = false;
+      session.holdsScheduledWork = false;
     }
     // Same for the pinned effort level: `--effort` pins the process it launched, so
     // once that process is gone nothing is pinned any more.
@@ -1416,40 +1540,41 @@ export class ConnectionManager {
 
   // ─── Internal ───────────────────────────────────────────────────────────────
 
+  private trackUntilClosed(proc: ChildProcess): void {
+    if (this.unclosedProcesses.has(proc)) return;
+    this.unclosedProcesses.add(proc);
+    proc.once('close', () => this.unclosedProcesses.delete(proc));
+  }
+
   /**
-   * Kill-sweep over every live session CLI tree. shutdownAll uses it with
-   * SIGTERM (graceful path); the process 'exit' hook in server.ts uses it with
-   * SIGKILL as the last-resort orphan guard, so it must stay synchronous —
-   * 'exit' handlers cannot await.
-   */
-  /**
-   * Wait for the session CLIs that were just signalled to actually exit.
+   * Wait for the session CLIs that were signalled to actually leave.
    *
    * Their `close` handlers are what START the MCP container reclaim, so draining
    * the reclaims before any close has fired drains an empty set and the process
    * exits with the work never begun (#363). Bounded, because shutdown cannot hang
-   * on a CLI that refuses to die; whatever is missed is caught by the next
-   * backend's orphan sweep.
+   * on a CLI that refuses to die; whatever is missed is left to the exit sweep and
+   * to the next backend's orphan sweep.
    */
   async awaitSessionProcessExits(timeoutMs: number): Promise<void> {
-    const pending = [...this.sessionRegistry.values()]
-      .map((session) => session.process)
-      .filter((proc): proc is ChildProcess => Boolean(proc) && proc!.exitCode === null)
-      .map((proc) => new Promise<void>((resolve) => proc.once('close', () => resolve())));
+    const pending = [...this.unclosedProcesses].map(
+      (proc) => new Promise<void>((resolve) => proc.once('close', () => resolve())),
+    );
     if (pending.length === 0) return;
     const deadline = new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref?.());
     await Promise.race([Promise.all(pending).then(() => undefined), deadline]);
   }
 
+  /**
+   * Kill-sweep over every session CLI tree that has not closed. shutdownAll uses it
+   * with SIGTERM (graceful path); the process 'exit' hook in server.ts uses it with
+   * SIGKILL as the last-resort orphan guard, so it must stay synchronous —
+   * 'exit' handlers cannot await.
+   */
   killAllSessionProcesses(signal: NodeJS.Signals): number {
-    let killed = 0;
-    for (const session of this.sessionRegistry.values()) {
-      if (session.process) {
-        Claude.killTree(session.process, signal);
-        killed++;
-      }
+    for (const proc of this.unclosedProcesses) {
+      Claude.killTree(proc, signal);
     }
-    return killed;
+    return this.unclosedProcesses.size;
   }
 
   shutdownAll(): void {
@@ -1508,6 +1633,10 @@ export class ConnectionManager {
     return this.keepAlive;
   }
 
+  setIdleShutdownHandler(handler: () => void): void {
+    this.idleShutdownHandler = handler;
+  }
+
   private scheduleIdleShutdown(): void {
     if (this.keepAlive) return;
     if (this.idleShutdownTimer !== null) return;
@@ -1524,8 +1653,7 @@ export class ConnectionManager {
       // The timer has fired — null it out so shutdownAll()'s cancelIdleShutdown()
       // no-ops instead of logging a misleading "timer cancelled" line.
       this.idleShutdownTimer = null;
-      this.shutdownAll();
-      process.exit(0);
+      this.idleShutdownHandler();
     }, IDLE_SHUTDOWN_GRACE_MS);
   }
 

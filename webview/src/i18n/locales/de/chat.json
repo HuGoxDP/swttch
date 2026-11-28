@@ -145,6 +145,21 @@
       "steerMessage": "Aktuellen Lauf steuern...",
       "followUp": "{{send}} zum Senden, {{queue}} zum Einreihen für später"
     },
+    "history": {
+      "guard": "Noch einmal ↑ drücken, um den Verlauf zu durchsuchen",
+      "guardKeepsDraft": "Noch einmal ↑ drücken, um den Verlauf zu durchsuchen (dein Entwurf bleibt erhalten)",
+      "position": "Verlauf {{index}}/{{total}}",
+      "modified": "Bearbeitet",
+      "restoreDraft": "<kbd>↓</kbd>, um deinen Entwurf wiederherzustellen",
+      "edits": "Änderungen",
+      "modal": {
+        "title": "Verlauf",
+        "recall": "Ins Eingabefeld laden",
+        "revert": "Änderung verwerfen",
+        "unavailable": "Diese Nachricht konnte nicht gelesen werden.",
+        "empty": "(leer)"
+      }
+    },
     "renameSuggestion": {
       "hint": "(Tab zum Übernehmen)"
     },
@@ -290,6 +305,8 @@
     "card": {
       "title": "Claude hat einen Plan vorgeschlagen",
       "openPlan": "Plan öffnen",
+      "collapsePlan": "Einklappen",
+      "expandPlan": "Ausklappen",
       "revisePlaceholder": "Was soll sich ändern? (optional)",
       "back": "Zurück",
       "reviseSubmit": "Überarbeiten",
@@ -466,9 +483,12 @@
         "bash": "Alle Bash-Befehle in dieser Sitzung erlauben",
         "read": "Alle Lesevorgänge in dieser Sitzung erlauben",
         "mcp": "Alle {{scope}} in dieser Sitzung erlauben",
-        "default": "Alle {{tool}} in dieser Sitzung erlauben"
+        "default": "Alle {{tool}} in dieser Sitzung erlauben",
+        "claudeFolder": "Änderungen im .claude-Ordner dieses Projekts in dieser Sitzung erlauben",
+        "claudeUserFolder": "Änderungen im Ordner ~/.claude in dieser Sitzung erlauben"
       },
       "sessionAllowHint": "Fragt bis zum Ende dieser Sitzung nicht mehr nach",
+      "sessionAllowEditHint": "Behält den aktuellen Modus bei. Fragt bis zum Ende dieser Sitzung nicht mehr nach Änderungen",
       "sessionAllowEnableHint": "Zeigt zuerst eine Warnung",
       "moreAllowOptions": "Weitere Zulassungsoptionen",
       "scope": {
@@ -499,6 +519,8 @@
     "allowTool": "{{tool}} erlauben?",
     "sessionLabel": {
       "edit": "Ja, alle Änderungen in dieser Sitzung erlauben",
+      "claudeFolder": "Ja, Änderungen im .claude-Ordner dieses Projekts in dieser Sitzung erlauben",
+      "claudeUserFolder": "Ja, Änderungen im Ordner ~/.claude in dieser Sitzung erlauben",
       "bash": "Ja, alle Befehle in dieser Sitzung erlauben",
       "delete": "Ja, alle Löschvorgänge in dieser Sitzung erlauben",
       "read": "Ja, alle Lesevorgänge in dieser Sitzung erlauben",
@@ -1360,7 +1382,32 @@
     "codeBlock": "Codeblock"
   },
   "answerNotDelivered": {
-    "otherBackend": "Diese Sitzung läuft in einem anderen Fenster, daher muss die Frage dort beantwortet werden. Deine Antwort wurde nicht gesendet.",
+    "otherBackend": "Diese Sitzung wird von einem anderen Backend ausgeführt, daher muss die Frage dort beantwortet werden. Deine Antwort wurde nicht gesendet.",
     "notRunning": "Für diese Sitzung läuft Claude nicht, daher wurde deine Antwort nicht gesendet. Sende eine Nachricht, um Claude neu zu starten."
+  },
+  "takeOver": {
+    "message": "Ein anderes Backend führt diese Sitzung aus.",
+    "button": "Übernehmen",
+    "waiting": "Warte auf das Ende des Durchgangs…",
+    "cancelWait": "Nicht mehr warten",
+    "failed": "Die Sitzung konnte nicht übernommen werden.",
+    "dialogTitle": "Diese Sitzung übernehmen?",
+    "dialogWhy": "Es gibt ein Backend pro IDE-Projektfenster und eines pro im Browser geöffnetem Swttch. Diese Sitzung wurde in einem anderen gestartet, daher hält dieses Backend ihren Claude-Prozess.",
+    "dialogIdle": "Ein anderes Backend hält diese Sitzung. Wenn du sie übernimmst, kann dieses Backend keine Nachrichten mehr darin senden.",
+    "dialogRunning": "Ein anderes Backend arbeitet an dieser Sitzung. Wenn du sie jetzt übernimmst, wird die laufende Arbeit unterbrochen.",
+    "dialogAwaiting": "Ein anderes Backend wartet auf die Antwort auf eine Berechtigungsanfrage oder eine Frage. Wenn du die Sitzung übernimmst, wird diese Anfrage abgebrochen.",
+    "dialogDetail": "Arbeitsordner: {{folder}}\nBackend-Prozess: {{pid}}",
+    "dialogCancel": "Abbrechen",
+    "dialogConfirm": "Übernehmen",
+    "dialogAfterTurn": "Nach dem Ende übernehmen",
+    "dialogNow": "Unterbrechen und übernehmen",
+    "dialogLoading": "Prüfe, was das andere Backend gerade tut…"
+  },
+  "messageNotDelivered": {
+    "heldElsewhere": "Diese Sitzung wird von einem anderen Backend ausgeführt, und dieses hat deine Nachricht nicht angenommen. Sende sie erneut oder übernimm die Sitzung."
+  },
+  "transcriptMenu": {
+    "copy": "Kopieren",
+    "downloadLog": "Frontend-Protokoll des Plugins herunterladen"
   }
 }

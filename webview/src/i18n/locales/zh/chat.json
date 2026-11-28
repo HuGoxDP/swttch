@@ -145,6 +145,21 @@
       "steerMessage": "调整当前任务...",
       "followUp": "{{send}} 发送，{{queue}} 加入队列稍后发送"
     },
+    "history": {
+      "guard": "再按一次向上键浏览历史记录",
+      "guardKeepsDraft": "再按一次向上键浏览历史记录（草稿会保留）",
+      "position": "历史记录 {{index}}/{{total}}",
+      "modified": "已编辑",
+      "restoreDraft": "按 <kbd>↓</kbd> 恢复草稿",
+      "edits": "修改记录",
+      "modal": {
+        "title": "历史记录",
+        "recall": "载入输入框",
+        "revert": "撤销修改",
+        "unavailable": "无法读取这条消息。",
+        "empty": "（空）"
+      }
+    },
     "renameSuggestion": {
       "hint": "(按 Tab 补全)"
     },
@@ -290,6 +305,8 @@
     "card": {
       "title": "Claude 提出了一个计划",
       "openPlan": "打开计划",
+      "collapsePlan": "折叠",
+      "expandPlan": "展开",
       "revisePlaceholder": "需要更改什么？（可选）",
       "back": "返回",
       "reviseSubmit": "修改",
@@ -465,9 +482,12 @@
         "bash": "本次会话中允许所有 Bash 命令",
         "read": "本次会话中允许所有读取",
         "mcp": "本次会话中允许所有 {{scope}}",
-        "default": "本次会话中允许所有 {{tool}}"
+        "default": "本次会话中允许所有 {{tool}}",
+        "claudeFolder": "本次会话中允许编辑此项目的 .claude 文件夹",
+        "claudeUserFolder": "本次会话中允许编辑 ~/.claude 文件夹"
       },
       "sessionAllowHint": "在本次会话结束前不再询问",
+      "sessionAllowEditHint": "保持当前模式。在本次会话结束前不再询问编辑",
       "sessionAllowEnableHint": "会先显示警告",
       "moreAllowOptions": "更多允许选项",
       "scope": {
@@ -498,6 +518,8 @@
     "allowTool": "允许 {{tool}}?",
     "sessionLabel": {
       "edit": "是,本次会话中允许所有编辑",
+      "claudeFolder": "是,本次会话中允许编辑此项目的 .claude 文件夹",
+      "claudeUserFolder": "是,本次会话中允许编辑 ~/.claude 文件夹",
       "bash": "是,本次会话中允许所有命令",
       "delete": "是,本次会话中允许所有删除",
       "read": "是,本次会话中允许所有读取",
@@ -1340,7 +1362,32 @@
     "codeBlock": "代码块"
   },
   "answerNotDelivered": {
-    "otherBackend": "此会话正在另一个窗口中运行，因此需要在那里回答问题。你的回答未发送。",
+    "otherBackend": "此会话由另一个后端运行，因此需要在那里回答问题。你的回答未发送。",
     "notRunning": "此会话中 Claude 未在运行，因此你的回答未发送。请发送一条消息以重新启动。"
+  },
+  "takeOver": {
+    "message": "另一个后端正在运行此会话。",
+    "button": "接管",
+    "waiting": "正在等待本轮结束…",
+    "cancelWait": "停止等待",
+    "failed": "无法接管此会话。",
+    "dialogTitle": "接管此会话？",
+    "dialogWhy": "每个 IDE 项目窗口有一个后端，在浏览器中打开的每个 Swttch 也有一个后端。此会话是从另一个后端启动的，所以 Claude 进程由那个后端持有。",
+    "dialogIdle": "另一个后端持有此会话。接管后，那个后端将无法再在此会话中发送消息。",
+    "dialogRunning": "另一个后端正在处理此会话。现在接管会中断正在进行的工作。",
+    "dialogAwaiting": "另一个后端正在等待权限请求或问题的回答。接管会话将取消该请求。",
+    "dialogDetail": "工作文件夹：{{folder}}\n后端进程：{{pid}}",
+    "dialogCancel": "取消",
+    "dialogConfirm": "接管",
+    "dialogAfterTurn": "结束后接管",
+    "dialogNow": "中断并接管",
+    "dialogLoading": "正在确认另一个后端的状态…"
+  },
+  "messageNotDelivered": {
+    "heldElsewhere": "此会话由另一个后端运行，该后端未接收你的消息。请重新发送，或接管此会话。"
+  },
+  "transcriptMenu": {
+    "copy": "复制",
+    "downloadLog": "下载插件前端日志"
   }
 }

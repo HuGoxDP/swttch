@@ -2,7 +2,7 @@ import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type Mut
 import { withoutPeerSections } from './peerSections';
 import type { LoadedMessageDto } from '../../../types';
 import type { SessionSend } from '@/shared';
-import type { SendSection } from '../groupIntoSendSections';
+import { mountKeyOf, type SendSection } from '../groupIntoSendSections';
 import { reuseSections } from '../reuseSections';
 import { ProjectSelectorPage } from '@/pages/ProjectSelectorPage';
 import { useSessionContext } from '../../../contexts/SessionContext';
@@ -28,11 +28,13 @@ import { useSectionFold } from '../useSectionFold';
 import { useTranslation } from '@/i18n';
 import { ChatSearchBar } from '../chatSearch/ChatSearchBar';
 import { SelectionReplyLayer } from '../SelectionReply/SelectionReplyLayer';
+import { useMessageAreaMenu } from '../useMessageAreaMenu';
 import { useChatSearch, type ChatSearchSource } from '../chatSearch/useChatSearch';
 import { SEND_JUMP_SCROLL_MARGIN } from '../SendIndex/scrollToSend';
 import { TranscriptUserMessage } from './TranscriptUserMessage';
 import { TranscriptBody } from './TranscriptBody';
 import { TranscriptWrapUp } from './TranscriptWrapUp';
+import { TranscriptTurnFooter } from './TranscriptTurnFooter';
 import { WindowGapRow } from '../WindowGapRow';
 import { entryMarker } from '../useScrollAnchor';
 import './prose.css';
@@ -154,10 +156,11 @@ const TranscriptSection = memo(function TranscriptSection({
       )}
       {/* Sent while the card holds the turn: right after the latest message, above the calls still running, as in the desktop app. */}
       {awaitingInput && <TranscriptHeldMessages />}
-      <div ref={lastBodyRef ?? undefined} data-section-body data-after-send={section.head ? '' : undefined} className={`${section.body.length > 0 || (isLast && streaming) ? 'pt-[0.1688rem] ' : ''}${!isLast ? (section.body.length > 0 ? 'pb-[1.9969rem]' : 'pb-[0.7313rem]') : streaming || awaitingInput ? 'pb-0' : 'pb-[3.0376rem]'}`}>
+      <div ref={lastBodyRef ?? undefined} data-section-body data-after-send={section.head ? '' : undefined} className="group pb-5 [&:not(:has(>:not(:empty)))]:pb-0">
         <TranscriptBody body={section.body} mergedMessagesRef={mergedMessagesRef} onRetry={onRetry} turnRunning={streaming} sectionKey={section.key} waiting={isLast ? <TranscriptPendingMessages /> : undefined} />
         {/* The turn's wrap-up is drawn here, after its last message, not where its call sits: a recap as text until the closing message begins, then the question and its answers. */}
         <TranscriptWrapUp body={section.body} next={nextHead} />
+        <TranscriptTurnFooter body={section.body} sectionKey={section.key} running={streaming} />
       </div>
     </div>
   );
@@ -237,6 +240,7 @@ export function TranscriptArea(props: TranscriptAreaProps) {
   });
 
   const fold = useSectionFold();
+  const areaMenu = useMessageAreaMenu();
   const sendActions = useSendActions(mergedMessages);
   const isEmpty = mergedMessages.length === 0;
 
@@ -262,13 +266,15 @@ export function TranscriptArea(props: TranscriptAreaProps) {
   if (isEmpty) return <EmptyState />;
 
   return (
-    <div ref={containerRef} className="flex-1 w-full max-w-[calc(var(--chat-column-max,70rem)_-_var(--chat-column-px,2rem))] mx-auto sm:px-4 antialiased">
+    <div ref={containerRef} onContextMenu={areaMenu.onContextMenu} className="flex-1 w-full max-w-[calc(var(--chat-column-max,70rem)_-_var(--chat-column-px,2rem))] mx-auto sm:px-4 antialiased">
+      {areaMenu.menu}
       <ChatSearchBar search={search} />
       <SelectionReplyLayer containerRef={containerRef} />
       {(isLoadingMore || hasMore) && (
         <div className="flex justify-center py-[0.9rem]">
           {isLoadingMore ? (
-            <span className="inline-flex items-center gap-[0.45rem] text-[0.675rem] leading-[0.9rem] text-text-tertiary">
+            // As tall as the button it stands in for: a row that changes height moves a reader who is at the top (#747).
+            <span className="inline-flex items-center gap-[0.45rem] py-[0.3376rem] border border-transparent text-[0.675rem] leading-[0.9rem] text-text-tertiary">
               <span className="w-[0.7874rem] h-[0.7874rem] border-2 border-border-default border-t-text-secondary rounded-full animate-spin" />
               {t('chatMessageArea.loadingEarlierMessages')}
             </span>
@@ -292,7 +298,7 @@ export function TranscriptArea(props: TranscriptAreaProps) {
               // for every word of a streaming reply and are not drawn again for it (#680).
               return (
                 <TranscriptSection
-                  key={section.key}
+                  key={mountKeyOf(section)}
                   section={section}
                   nextHead={sections[sectionIndex + 1]?.head ?? null}
                   showGap={gapSectionIndex === sectionIndex}

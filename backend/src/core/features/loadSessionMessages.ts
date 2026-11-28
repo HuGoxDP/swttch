@@ -8,6 +8,7 @@ import {
   type SessionMessage,
 } from './sessionIndex';
 import { CLI_FLAG_TO_INPUT_MODE } from '../claude-process';
+import { PAGE_RECORDS_PER_ENTRY, QUEUED_KEY_PREFIX, restoreQueuedEntries } from '../../shared';
 
 // Raw JSONL entry - passed through as-is to match Kotlin backend
 export type { SessionMessage };
@@ -77,6 +78,27 @@ function snapStartToUuid(chain: ReadonlyArray<{ uuid?: unknown }>, start: number
   let i = start;
   while (i > 0 && typeof chain[i].uuid !== 'string') i--;
   return i;
+}
+
+// Where the page that ends before `end` begins: `size` entries of the conversation back, with every record between
+// them, or fewer where the limit of records is reached first (see PAGE_RECORDS_PER_ENTRY).
+function pageStartBefore(chain: ReadonlyArray<IndexedEntry>, end: number, size: number): number {
+  const limit = size * PAGE_RECORDS_PER_ENTRY;
+  let start = end;
+  for (let counted = 0; start > 0 && counted < size && end - start < limit; start--) {
+    if (chain[start - 1].counted) counted++;
+  }
+  return start;
+}
+
+// Where the page that begins at `start` ends (exclusive), counted the same way toward the newest.
+function pageEndAfter(chain: ReadonlyArray<IndexedEntry>, start: number, size: number): number {
+  const limit = size * PAGE_RECORDS_PER_ENTRY;
+  let end = start;
+  for (let counted = 0; end < chain.length && counted < size && end - start < limit; end++) {
+    if (chain[end].counted) counted++;
+  }
+  return end;
 }
 
 // The index of the first uuid-bearing entry after `index`, or the chain's length
@@ -191,6 +213,22 @@ export function findLastReportedModeInPage(page: SessionMessage[]): string | nul
   return null;
 }
 
+/**
+ * Where in the chain a message rebuilt from the queue records stands: at the `remove` that consumed it, which is where
+ * the chat draws it. Such a message has no entry of its own, so a jump to it names it and is answered here.
+ */
+function indexOfQueued(
+  chain: IndexedEntry[],
+  key: string,
+  prompts: SessionMessage[],
+  queueRecords: Map<SessionMessage, IndexedEntry>,
+): number {
+  const sources = restoreQueuedEntries(prompts).find(({ entry }) => entry.uuid === key)?.sources;
+  const remove = sources?.[sources.length - 1];
+  const indexed = remove ? queueRecords.get(remove) : undefined;
+  return indexed ? chain.indexOf(indexed) : -1;
+}
+
 export async function loadSessionMessages(
   workingDir: string,
   targetSessionId: string,
@@ -206,12 +244,18 @@ export async function loadSessionMessages(
   */
   let chain: IndexedEntry[];
   let workflowChain: SessionMessage[];
+  let prompts: SessionMessage[];
+  let queueRecords: Map<SessionMessage, IndexedEntry>;
+  let inPlanMode = false;
   try {
     const sessionsPath = await getProjectSessionsPath(workingDir);
     const sessionFile = join(sessionsPath, `${targetSessionId}.jsonl`);
     const index = await getSessionIndex(sessionFile, sessionsPath, targetSessionId);
     chain = index.entries;
+    prompts = index.promptChain;
+    queueRecords = index.queueRecords;
     workflowChain = index.workflowChain;
+    inPlanMode = index.inPlanMode;
   } catch (err) {
     console.error('[node-backend]', 'Error loading session:', err);
     return {
@@ -239,7 +283,7 @@ export async function loadSessionMessages(
 
   // Compute the latest (newest) page — shared by the no-cursor case and the
   // cursor-miss fallback below.
-  const latestPageStart = snapStartToUuid(chain, Math.max(0, total - pageSize));
+  const latestPageStart = snapStartToUuid(chain, pageStartBefore(chain, total, pageSize));
 
   if (afterUuid) {
     /*
@@ -266,7 +310,7 @@ export async function loadSessionMessages(
       const stopIndex = untilUuid ? chain.findIndex(m => m.uuid === untilUuid) : -1;
       const stop = stopIndex > index ? stopIndex : -1;
       if (start < total) {
-        const rawEnd = start + pageSize;
+        const rawEnd = pageEndAfter(chain, start, pageSize);
         let end = rawEnd >= total ? total : snapStartToUuid(chain, rawEnd);
         // A group longer than a page still has to make progress.
         if (end <= start) end = nextUuidIndexAfter(chain, start);
@@ -286,7 +330,9 @@ export async function loadSessionMessages(
       newest pages it already has and puts this page where the recycler was, so
       nothing between the two has to be sent. An unknown uuid is a cursor miss.
     */
-    const index = chain.findIndex(m => m.uuid === aroundUuid);
+    const index = aroundUuid.startsWith(QUEUED_KEY_PREFIX)
+      ? indexOfQueued(chain, aroundUuid, prompts, queueRecords)
+      : chain.findIndex(m => m.uuid === aroundUuid);
     if (index === -1) {
       console.warn(
         '[node-backend]',
@@ -297,8 +343,8 @@ export async function loadSessionMessages(
       hasMore = latestPageStart > 0;
       reset = true;
     } else {
-      const start = snapStartToUuid(chain, Math.max(0, index - Math.floor(pageSize / 2)));
-      const rawEnd = Math.max(start + pageSize, index + 1);
+      const start = snapStartToUuid(chain, pageStartBefore(chain, index, Math.floor(pageSize / 2)));
+      const rawEnd = Math.max(pageEndAfter(chain, start, pageSize), index + 1);
       let end = rawEnd >= total ? total : snapStartToUuid(chain, rawEnd);
       // Walking back to a uuid entry must not cut the target itself off.
       if (end <= index) end = nextUuidIndexAfter(chain, index);
@@ -311,7 +357,7 @@ export async function loadSessionMessages(
     const index = chain.findIndex(m => m.uuid === beforeUuid);
     if (index !== -1) {
       // Return older messages (indices before index).
-      let startIndex = snapStartToUuid(chain, Math.max(0, index - pageSize));
+      let startIndex = snapStartToUuid(chain, pageStartBefore(chain, index, pageSize));
       // Where the client already holds what comes before: the page begins right after it. The entries
       // without a uuid that follow that entry are its own, which the client holds.
       const stopIndex = untilUuid ? chain.findIndex(m => m.uuid === untilUuid) : -1;
@@ -374,7 +420,7 @@ export async function loadSessionMessages(
   // older "load older" page is history, not "what mode is this session in now".
   // A page served for a cursor miss IS the newest page, whatever was asked for.
   const lastReportedMode =
-    (beforeUuid || afterUuid || aroundUuid) && !reset ? null : findLastReportedModeInPage(slicedMessages);
+    (beforeUuid || afterUuid || aroundUuid) && !reset ? null : (inPlanMode ? 'plan' : findLastReportedModeInPage(slicedMessages));
 
   return {
     messages: slicedMessages,

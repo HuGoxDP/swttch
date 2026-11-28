@@ -1,7 +1,6 @@
 import type { ChildProcess } from 'child_process';
-import { randomUUID } from 'crypto';
-import { mkdir, rm, writeFile } from 'fs/promises';
-import { join } from 'path';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
+import { dirname, resolve } from 'path';
 import { ccgHomeDir } from '../config/ccg-home';
 import type { ConnectionManager } from '../ws/connection-manager';
 import type { Bridge } from '../bridge/bridge-interface';
@@ -25,7 +24,7 @@ import { readMergedClaudeSettings } from './features/claude-settings';
 import { readLastRecordedSend } from './features/lastRecordedSend';
 import { readLastRecordedEffort } from './features/lastRecordedEffort';
 import { cliTakesEffortFlag } from './features/cli-flag-support';
-import { findLiveCliForSession, killRegisteredCli, registerCliProcess, unregisterCliProcess } from './cli-registry';
+import { findLiveCliForSession, isValidSessionId, killRegisteredCli, registerCliProcess, unregisterCliProcess } from './cli-registry';
 import { settleControlResponse } from './control-response-waiter';
 import { isDebugEnabled, logDebug } from '../logging/log-level';
 import { readRegistry } from './features/account-store';
@@ -35,10 +34,18 @@ import { removeSessionTitleOverride } from './features/sessionTitleOverrides';
 import { renamedSessionTitle } from './features/sessionRenamedReply';
 import { announceSessionToolChanges } from './features/sessionToolAnnouncer';
 import { swttchEntrypointName } from './features/sessionEntrypoint';
+import {
+  claudeFolderGrantFor,
+  recordSessionGrants,
+  removeSessionGrantSettings,
+  writeSessionGrantSettings,
+} from './features/sessionGrants';
+import { homedir } from 'os';
 import { MessageType, SessionActivity, type WorkflowTask } from '../shared';
 import { ingestRateLimitWindows } from './handlers/getUsage';
 import { SESSION_MCP_AREAS, resolveInstalledSessionMcp, type InstalledSessionMcp } from './session-mcp';
 import { announceSessionsUpdated } from './features/sessionsUpdated';
+import { recordMcpWatch, whenMcpContainersReclaimed } from './mcp-container-reclaimer';
 
 // Tracks files Claude edits so the IDE can be told to reload them once the
 // edit completes on disk. Shared across sessions — tool_use ids are unique.
@@ -295,6 +302,17 @@ export function buildClaudeArgs(
 }
 
 /**
+ * What the user allowed for this session, handed back to a new CLI process of it (#761, see sessionGrants). Nothing
+ * where the session granted nothing. Nothing either where the user's own command already names a settings file:
+ * the flag is not additive with itself, and theirs must win.
+ */
+export function buildSessionGrantArgs(env: NodeJS.ProcessEnv, sessionId: string, command: string): string[] {
+  if (/(^|\s)--settings(\s|=|$)/.test(command)) return [];
+  const file = writeSessionGrantSettings(env, sessionId);
+  return file ? ['--settings', file] : [];
+}
+
+/**
  * The env that decides whether the CLI snapshots a file before editing it, which
  * is what a code rewind restores from (issue #356).
  *
@@ -513,6 +531,17 @@ export function buildEntrypointEnv(
  * Optional: `SWTTCH_SESSION_MCP_NODE` (the node to run it with, default `node`) and
  * `SWTTCH_SESSION_MCP_AREAS` (comma-separated area names, default all). Area names that are not
  * plain identifiers are dropped.
+ *
+ * The config reaches the CLI as a FILE PATH, never as inline JSON. On win32 the chat CLI is
+ * started through cmd.exe (the Job Object wrapper, or the `shell: true` fallback) with the whole
+ * command line as one string. The JSON's unescaped double quotes were consumed when that line
+ * was split back into arguments, so the CLI read `{mcpServers:{...}}` as a relative path and
+ * exited with `MCP config file not found` (#755). Inline JSON would have to be escaped for both
+ * cmd.exe and the program's own parser; a path only needs the quotes any argument with a space
+ * gets, and the same argument works on every platform.
+ *
+ * The file is rewritten on each spawn: the setting is the user's, and a change must apply to
+ * the next CLI without restarting this backend.
  */
 /**
  * The other way in: the user installed `@swttch/session-manager-mcp` from Settings > About >
@@ -549,26 +578,98 @@ export function buildSessionMcpArgs(
       env,
     };
   }
-  return ['--mcp-config', JSON.stringify({ mcpServers })];
+  const configPath = writeSessionMcpConfig(inherited, sessionId, { mcpServers });
+  return configPath ? ['--mcp-config', configPath] : [];
 }
 
 /**
- * Windows only: moves inline `--mcp-config` JSON into a file and passes its path, the CLI's
- * other documented form of the flag. On win32 the chat CLI is started through cmd.exe, which
- * strips the JSON's `"` characters, so the CLI received `{mcpServers:{...}}` and reported it as
- * a config file that does not exist. Returns the args to use and the file to delete once the CLI
- * exits (null when nothing was written).
+ * Where a session's MCP config lives: `CCG_HOME/mcp/<sessionId>.json`, in the folder that
+ * already holds every other file this backend keeps for the user, so a host that moves
+ * `CCG_HOME` moves this with it. Absolute, because the CLI that reads it starts in the project
+ * folder. Null for a session id that is not a plain token: it arrives from the webview and
+ * becomes a file name.
  */
-export async function writeWin32McpConfigFile(
-  args: string[],
-): Promise<{ args: string[]; file: string | null }> {
-  if (args[0] !== '--mcp-config' || args.length !== 2) return { args, file: null };
-  const dir = join(ccgHomeDir(), 'mcp-config');
-  await mkdir(dir, { recursive: true });
-  // One file per spawn, so an exiting CLI never deletes the file a restarted one is about to read.
-  const file = join(dir, `${randomUUID()}.json`);
-  await writeFile(file, args[1], 'utf-8');
-  return { args: ['--mcp-config', file], file };
+function sessionMcpConfigPath(inherited: NodeJS.ProcessEnv, sessionId: string): string | null {
+  if (!isValidSessionId(sessionId)) return null;
+  return resolve(ccgHomeDir(inherited), 'mcp', `${sessionId}.json`);
+}
+
+/**
+ * Writes this session's MCP config and returns the path handed to `--mcp-config`, or null when
+ * it could not be written. The session tools are optional, so that failure costs the user those
+ * tools for this CLI and never the chat itself.
+ *
+ * A file per session, because two sessions of the same backend write different
+ * `SWTTCH_SESSION_ID`s and two IDEs of the same user write different configs; one shared file
+ * would let them overwrite each other while a CLI was starting.
+ */
+function writeSessionMcpConfig(
+  inherited: NodeJS.ProcessEnv,
+  sessionId: string,
+  config: Record<string, unknown>,
+): string | null {
+  try {
+    const file = sessionMcpConfigPath(inherited, sessionId);
+    if (!file) throw new Error(`Not a usable session id: ${sessionId}`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(config), 'utf8');
+    return file;
+  } catch (err) {
+    console.error('[node-backend]', 'Starting without the session MCP, its config was not written:', err);
+    return null;
+  }
+}
+
+/**
+ * Removes a session's MCP config once the CLI it was written for is gone, so the folder does not
+ * grow by a file for every session ever opened.
+ */
+function removeSessionMcpConfig(inherited: NodeJS.ProcessEnv, sessionId: string): void {
+  try {
+    const file = sessionMcpConfigPath(inherited, sessionId);
+    if (file) rmSync(file, { force: true });
+  } catch (err) {
+    console.error('[node-backend]', 'Session MCP config remove failed:', err);
+  }
+}
+
+// Which spawn of a session was handed its MCP config last, so only that one removes the file.
+const sessionMcpOwners = new Map<string, symbol>();
+
+/**
+ * Removes the configs of the CLIs this backend still holds. For the process 'exit' hook: a
+ * CLI that outlasts the shutdown wait, or a backend that exits without one, never gets its
+ * 'close' handled here, so nothing else would. Synchronous, because an 'exit' handler
+ * cannot await.
+ */
+export function removeOwnSessionMcpConfigs(): void {
+  for (const sessionId of sessionMcpOwners.keys()) {
+    removeSessionMcpConfig(process.env, sessionId);
+    // Written for the same CLI and owned by the same spawn (see sessionGrants).
+    removeSessionGrantSettings(process.env, sessionId);
+  }
+  sessionMcpOwners.clear();
+}
+
+const STALE_SESSION_MCP_CONFIG_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Removes configs no backend came back for. Windows ends a backend without running any of its
+ * code (the plugin's `destroy()` is TerminateProcess there), as a hard kill does everywhere.
+ * Judged by age alone: every spawn rewrites the file and the CLI reads it as it starts.
+ */
+export function sweepStaleSessionMcpConfigs(): void {
+  const dir = resolve(ccgHomeDir(), 'mcp');
+  try {
+    if (!existsSync(dir)) return;
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const file = resolve(dir, name);
+      if (Date.now() - statSync(file).mtimeMs > STALE_SESSION_MCP_CONFIG_MS) rmSync(file, { force: true });
+    }
+  } catch (err) {
+    console.error('[node-backend]', 'Session MCP config sweep failed:', err);
+  }
 }
 
 // result 이벤트 수신 여부 추적 (비정상 종료 시 에러 전파 판단용)
@@ -748,6 +849,23 @@ export async function restartClaudeSessionProcess(
 }
 
 /**
+ * Let go of a session's CLI for good, so another backend can run the session: stop it the way a deliberate restart
+ * does (no failure is reported for the exit) and do not start another one.
+ *
+ * A restart ends with the replacement's own STREAM_START; here nothing replaces the CLI, so the screens that were
+ * showing a turn would stay on "running". They are told the stream ended.
+ *
+ * Returns false when this backend holds no CLI for the session.
+ */
+export async function releaseClaudeSession(connections: ConnectionManager, sessionId: string): Promise<boolean> {
+  const proc = connections.getSession(sessionId)?.process;
+  if (!proc) return false;
+  await restartClaudeSessionProcess(connections, sessionId, proc);
+  connections.broadcastToSession(sessionId, MessageType.STREAM_END);
+  return true;
+}
+
+/**
  * Spawn a `claude -p` process for the session unless one is already alive, in
  * which case the live one is reused and nothing else happens.
  *
@@ -878,12 +996,14 @@ export async function ensureClaudeProcess(
   if (conflict) {
     if (conflict.ownerAlive) {
       const reason =
-        `Session ${targetSessionId} is already active under another backend ` +
-        `(CLI PID ${conflict.entry.pid}, backend PID ${conflict.entry.owner.pid}). ` +
-        'Refusing to start a second writer on the same session.';
+        `Session ${targetSessionId} is running in another IDE window ` +
+        `(CLI PID ${conflict.entry.pid}, backend PID ${conflict.entry.owner.pid}) and that window did not take the message. ` +
+        'Send it from that window, or wait until the turn ends. Refusing to start a second writer on the same session.';
       console.error('[node-backend]', reason);
       connections.broadcastToSession(targetSessionId, MessageType.SERVICE_ERROR, {
         type: MessageType.SPAWN_ERROR,
+        // The screen words this as a notice and leaves the composer open: the person can send it again from this tab.
+        cause: 'heldElsewhere',
         reason,
         error: reason,
       });
@@ -914,92 +1034,68 @@ export async function ensureClaudeProcess(
   const installedSessionMcp = process.env.SWTTCH_SESSION_MCP_BIN
     ? null
     : await resolveInstalledSessionMcp(workingDir).catch(() => null);
-  const sessionMcp = process.platform === 'win32'
-    ? await writeWin32McpConfigFile(buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp))
-    : { args: buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp), file: null };
-  args.push(...sessionMcp.args);
-
-  // The win32 config file holds this session's id and exists from here on. Its cleanup is
-  // idempotent and reachable on every way the spawn can end: a child event, or a throw / failed
-  // await before any child event can fire (spawnAuthed does async work before it returns a child).
-  let mcpConfigRemoved = false;
-  const cleanupMcpConfig = (): void => {
-    if (!sessionMcp.file || mcpConfigRemoved) return;
-    mcpConfigRemoved = true;
-    void rm(sessionMcp.file, { force: true }).catch(() => {});
-  };
-
-  let stderrBuffer = '';
+  args.push(...buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp));
+  args.push(...buildSessionGrantArgs(process.env, targetSessionId, Claude.command));
+  const mcpConfigOwner = Symbol(targetSessionId);
+  sessionMcpOwners.set(targetSessionId, mcpConfigOwner);
 
   console.error('[node-backend]', `Command: ${Claude.command} ${args.join(' ')}`);
 
   // spawnAuthed strips inherited OAuth tokens (e.g. from Claude Desktop spawning the IDE) so
   // the CLI falls through to its refreshable keychain auth. Centralized in Claude so chat and
   // `auth status` strip identically; user-pinned / ANTHROPIC_API_KEY env is preserved there.
-  let proc: ChildProcess;
-  try {
-    proc = await Claude.spawnAuthed(args, workingDir, {
-      cwd: workingDir,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      // POSIX: detach the CLI into its own process group so every kill path can take
-      // down the WHOLE tree at once (Claude.killTree signals -pid: the CLI plus its
-      // subagent shells and background tasks). Trade-off: a detached CLI no longer
-      // shares the terminal's process group, so it stops receiving the terminal's
-      // SIGHUP alongside the backend — server.ts compensates with its own SIGHUP
-      // handler (graceful shutdownAll). Keep those two in sync.
-      detached: process.platform !== 'win32',
-      env: {
-        TERM: 'dumb',
-        CI: 'true',
-        CLAUDECODE: undefined,
-        ...buildCheckpointingEnv(claudeSettings),
-        ...buildArtifactEnv(process.env, claudeSettings),
-        ...buildAttachmentsEnv(),
-        ...buildEntrypointEnv(process.env, claudeSettings),
-      },
-      // win32: route this long-lived chat CLI through a Job Object wrapper so its
-      // whole tree (incl. MSYS/git-bash workers that escape taskkill /F /T) dies with
-      // the backend. POSIX uses the detached process-group above instead.
-    }, targetSessionId);
+  const proc = await Claude.spawnAuthed(args, workingDir, {
+    cwd: workingDir,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    // POSIX: detach the CLI into its own process group so every kill path can take
+    // down the WHOLE tree at once (Claude.killTree signals -pid: the CLI plus its
+    // subagent shells and background tasks). Trade-off: a detached CLI no longer
+    // shares the terminal's process group, so it stops receiving the terminal's
+    // SIGHUP alongside the backend — server.ts compensates with its own SIGHUP
+    // handler (graceful shutdownAll). Keep those two in sync.
+    detached: process.platform !== 'win32',
+    env: {
+      TERM: 'dumb',
+      CI: 'true',
+      CLAUDECODE: undefined,
+      ...buildCheckpointingEnv(claudeSettings),
+      ...buildArtifactEnv(process.env, claudeSettings),
+      ...buildAttachmentsEnv(),
+      ...buildEntrypointEnv(process.env, claudeSettings),
+    },
+    // win32: route this long-lived chat CLI through a Job Object wrapper so its
+    // whole tree (incl. MSYS/git-bash workers that escape taskkill /F /T) dies with
+    // the backend. POSIX uses the detached process-group above instead.
+  }, targetSessionId);
 
-    if (sessionMcp.file) {
-      proc.once('exit', cleanupMcpConfig);
-      proc.once('error', cleanupMcpConfig);
-      // Node does not guarantee `exit` after `error`, and a killed child can end with only
-      // `close`. Every event funnels into the same idempotent removal.
-      proc.once('close', cleanupMcpConfig);
-    }
+  let stderrBuffer = '';
 
-    // spawn 완료까지 대기 (sendMessageToProcess가 안전하게 stdin write 가능하도록)
-    await new Promise<void>((resolve, reject) => {
-      proc.on('spawn', () => {
-        console.error('[node-backend]', `Claude CLI spawned with PID: ${proc.pid}`);
-        resolve();
-      });
-      proc.on('error', (err) => {
-        console.error('[node-backend]', 'Failed to start Claude CLI:', err);
-        // No trackError here: this rejects the awaited spawn promise, so it propagates
-        // up through ensureClaudeProcess → sendMessageHandler → the ws-server handler
-        // boundary, which reports it once via reportBackendError. Reporting here too
-        // would double-count.
-        connections.broadcastToSession(targetSessionId, MessageType.SERVICE_ERROR, {
-          type: MessageType.SPAWN_ERROR,
-          reason: err.message,
-          error: err.message,
-        });
-        connections.broadcastToSession(targetSessionId, MessageType.STREAM_END);
-
-        const session = connections.getSession(targetSessionId);
-        if (session) {
-          connections.setProcess(targetSessionId, null);
-        }
-        reject(err);
-      });
+  // spawn 완료까지 대기 (sendMessageToProcess가 안전하게 stdin write 가능하도록)
+  await new Promise<void>((resolve, reject) => {
+    proc.on('spawn', () => {
+      console.error('[node-backend]', `Claude CLI spawned with PID: ${proc.pid}`);
+      resolve();
     });
-  } catch (err) {
-    cleanupMcpConfig();
-    throw err;
-  }
+    proc.on('error', (err) => {
+      console.error('[node-backend]', 'Failed to start Claude CLI:', err);
+      // No trackError here: this rejects the awaited spawn promise, so it propagates
+      // up through ensureClaudeProcess → sendMessageHandler → the ws-server handler
+      // boundary, which reports it once via reportBackendError. Reporting here too
+      // would double-count.
+      connections.broadcastToSession(targetSessionId, MessageType.SERVICE_ERROR, {
+        type: MessageType.SPAWN_ERROR,
+        reason: err.message,
+        error: err.message,
+      });
+      connections.broadcastToSession(targetSessionId, MessageType.STREAM_END);
+
+      const session = connections.getSession(targetSessionId);
+      if (session) {
+        connections.setProcess(targetSessionId, null);
+      }
+      reject(err);
+    });
+  });
 
   // 성공적으로 spawn됨 → 다음 재시작 시 --resume 사용
   spawnedSessions.add(targetSessionId);
@@ -1052,6 +1148,8 @@ export async function ensureClaudeProcess(
   // process as an orphan (startup sweep) or as a conflicting writer (resume guard)
   // if we die hard before the 'close' handler unregisters it.
   registerCliProcess(proc, targetSessionId, workingDir);
+  // Other chats read this to leave this one's MCP containers alone.
+  recordMcpWatch(proc);
 
   // 모든 구독자에게 스트림 시작 알림
   connections.broadcastToSession(targetSessionId, MessageType.STREAM_START);
@@ -1174,8 +1272,18 @@ export async function ensureClaudeProcess(
       // 프로세스 참조만 해제 (세션 레코드는 유지 — 구독자가 아직 있을 수 있음)
       connections.setProcess(targetSessionId, null);
       // Clean CLI exit — drop its registry entry (hard backend deaths skip this;
-      // that is exactly what the startup orphan sweep is for).
-      unregisterCliProcess(proc.pid);
+      // that is exactly what the startup orphan sweep is for). Only after its MCP
+      // containers are reclaimed: the entry is how a later backend removes them
+      // if this one leaves before it gets that far.
+      void whenMcpContainersReclaimed(proc).then(() => unregisterCliProcess(proc.pid));
+      // Only the newest spawn of a session removes its MCP config. A restart does not wait
+      // for this handler when the old process has already exited, so it can run after the
+      // replacement was handed the same path.
+      if (sessionMcpOwners.get(targetSessionId) === mcpConfigOwner) {
+        sessionMcpOwners.delete(targetSessionId);
+        removeSessionMcpConfig(process.env, targetSessionId);
+        removeSessionGrantSettings(process.env, targetSessionId);
+      }
     } catch (err) {
       reportBackendError(err instanceof Error ? err : new Error(String(err)), {
         layer: 'claude_stream',
@@ -1257,6 +1365,7 @@ export function sendMessageToProcess(
     logDebug('[node-backend]', `stdin payload: ${logPreview}`);
   }
   session.process.stdin.write(stdinMessage);
+  connections.noteTurnStarted(sessionId);
   // The session's activity is NOT set here, though it used to be.
   //
   // Writing to stdin is us starting a turn, and a turn we start is only some of
@@ -1483,6 +1592,7 @@ export function sendControlResponseToProcess(
   console.error('[node-backend]', `Sending control_response to stdin: ${logPreview}`);
   session.process.stdin.write(stdinMessage);
   connections.forgetOpenRequest(sessionId, response.request_id);
+  recordSessionGrants(sessionId, response);
   return true;
 }
 
@@ -1658,7 +1768,10 @@ function handleStreamEvent(
   // prompt is up, so the user sees what they are approving rather than only the
   // file name (#41, #109). Fire-and-forget: the prompt itself is forwarded
   // below either way, and a diff we cannot open must not delay it.
-  maybeOpenPermissionDiff(targetSessionId, event, connections, bridge);
+  // A request about a `.claude` folder this session was already allowed is answered here (see answerGrantedRequest),
+  // so there is no review to open for it.
+  const grantedAnswer = grantedAnswerFor(targetSessionId, event, workingDir);
+  if (!grantedAnswer) maybeOpenPermissionDiff(targetSessionId, event, connections, bridge);
 
   // Keep the recorded permission mode in step with what the CLI says it is running
   // under. The CLI reports this on `system/init` (spawn) and again on `system/status`
@@ -1859,9 +1972,19 @@ function handleStreamEvent(
     });
   }
 
+  // A request the session already granted is answered now. The screens hear that it is settled BEFORE they get the
+  // event: a screen that saw the question first would put up a card and ring for an answer nobody has to give.
+  const answeredHere = grantedAnswer !== null && sendControlResponseToProcess(connections, targetSessionId, grantedAnswer.response);
+  if (grantedAnswer && answeredHere) {
+    connections.broadcastToSession(targetSessionId, MessageType.PERMISSION_RESOLVED, {
+      toolUseId: grantedAnswer.toolUseId,
+      controlRequestId: grantedAnswer.response.request_id,
+    });
+  }
+
   // Keep the CLI's open questions so a screen that attaches later can answer them
   // (see SessionRecord.openRequests). Read-only: the event is still forwarded below.
-  if (event.type === 'control_request') {
+  if (event.type === 'control_request' && !answeredHere) {
     connections.rememberOpenRequest(targetSessionId, event);
   } else if (event.type === 'control_cancel_request') {
     connections.forgetOpenRequest(targetSessionId, event.request_id);
@@ -1869,4 +1992,37 @@ function handleStreamEvent(
 
   // 모든 CLI 이벤트를 있는 그대로 전달 — 타입별 분기/가공 없음
   connections.broadcastToSession(targetSessionId, MessageType.CLI_EVENT, event);
+}
+
+/**
+ * The answer to a permission request the session already granted and the CLI process does not know about: a file in a
+ * `.claude` folder, whose rule no spawn flag brings back (#761). It carries the same rule again, so this process stops
+ * asking. Null for every other request, which goes to the user.
+ */
+function grantedAnswerFor(
+  sessionId: string,
+  event: Record<string, unknown>,
+  workingDir: string,
+): { toolUseId: unknown; response: Record<string, unknown> & { request_id: unknown } } | null {
+  if (event.type !== 'control_request') return null;
+  const request = event.request as Record<string, unknown> | undefined;
+  if (request?.subtype !== 'can_use_tool' || typeof request.tool_name !== 'string') return null;
+  const input = request.input;
+  if (typeof input !== 'object' || input === null) return null;
+  const updatedPermissions = claudeFolderGrantFor(
+    sessionId,
+    request.tool_name,
+    input as Record<string, unknown>,
+    workingDir,
+    process.env.HOME ?? process.env.USERPROFILE ?? homedir(),
+  );
+  if (!updatedPermissions) return null;
+  return {
+    toolUseId: request.tool_use_id,
+    response: {
+      subtype: 'success',
+      request_id: event.request_id,
+      response: { behavior: 'allow', updatedInput: input, updatedPermissions },
+    },
+  };
 }

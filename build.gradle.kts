@@ -19,6 +19,13 @@ plugins {
 group = "com.github.yhk1038"
 version = providers.gradleProperty("pluginVersion").get()
 
+// ─── pnpm launcher ─────────────────────────────────────────────────────────
+// On Windows, Java starts a bare command name only as an .exe. pnpm installed
+// with npm or corepack is a pnpm.cmd shim with no pnpm.exe, so go through cmd,
+// which finds both. macOS and Linux run pnpm directly, as before.
+val pnpm: List<String> =
+    if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd", "/c", "pnpm") else listOf("pnpm")
+
 // ─── Build-time .env injection (mirrors scripts/build.sh) ────────────────────
 // The backend bundle (esbuild) bakes secrets from the root .env in at build
 // time. scripts/build.sh loads the .env and exports the keys when IT is the
@@ -188,6 +195,48 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>0.38.5 - Various bug fixes, including the message history in the chat input</h3>
+            <ul>
+                <li>Add an option to the new permission card to allow all edits for the session (#774, reported by @itachi-8733)</li>
+                <li>Improve the sent message history (#769)</li>
+                <li>Fix the draft being typed getting lost (#769, reported by @VijitCoder)</li>
+                <li>Fix messages sent while Claude was working, and picture-only messages, missing from the message history and the send index (#769)</li>
+                <li>Fix requests the CLI writes to Claude showing up as boxes in the chat (#769)</li>
+                <li>Fix cases where file links do not open (#773, reported by @tianguanlong)</li>
+                <li>Fix Windows asking which app to use when opening a link to a newly created file (#773)</li>
+                <li>Fix the send index not jumping, or jumping to the wrong place (#773, reported by @tianguanlong)</li>
+                <li>Fix the editor split divider not moving while a chat tab is open (#772, reported by @nadia-tarashkevich)</li>
+            </ul>
+            <h3>0.38.4 - Various bug fixes, big and small</h3>
+            <ul>
+                <li>Fix every message failing to send on Windows when the session manager MCP is installed (#756 by @LiMuhua)</li>
+                <li>Fix scrolling jumping or stalling in long conversations (#758, reported by @TobbeLino)</li>
+                <li>Fix the iPhone keyboard covering the chat input (#742 by @TobbeLino)</li>
+                <li>Fix dialogs and images running off screen when the UI zoom is not 100% (#744 by @TobbeLino)</li>
+                <li>Fix an error page when opened over plain HTTP on the same network (#743 by @TobbeLino)</li>
+                <li>Fix the remote tunnel not starting on Windows with more than one cloudflared installed (#745 by @TobbeLino)</li>
+                <li>Fix IDE commands such as Ctrl+Z and dropped files not arriving in split chat tabs (#767, reported by @ShiroeS45)</li>
+                <li>Fix line breaks being lost when pasting several lines (#757, reported by @ShiroeS45)</li>
+                <li>Fix pasting not working in text fields such as the session search box (#757, reported by @ShiroeS45)</li>
+                <li>Fix middle click pasting the clipboard instead of the selected text (#757, reported by @apastushenka)</li>
+                <li>Fix dropped files being attached with a path that does not exist in IntelliJ IDEA 2024.2 on macOS (#767)</li>
+                <li>Fix Control keys running twice per press in IntelliJ IDEA 2024.2 on macOS (#767)</li>
+                <li>Fix text overflowing the token usage tooltip (#765, reported by @deniskrizanovic)</li>
+                <li>Fix Docker MCP containers being left behind after the plugin backend exits (#762)</li>
+                <li>Fix one chat ending and removing another chat's Docker MCP containers (#764)</li>
+            </ul>
+            <h3>0.38.3 - Pick your chat fonts and scroll speed, and messages no longer get stuck between IDE windows</h3>
+            <ul>
+                <li>Add a setting to choose the chat and code font families (#733, reported by @Oubi256)</li>
+                <li>Add a scroll speed setting for the chat panel (#734, reported by @mkczuk)</li>
+                <li>Fix a message typed in another IDE window being refused for a session started by start_session, and add a take-over bar (#711, reported by @Wo-ogie)</li>
+                <li>Fix the Line Spacing slider only changing the chat in the Classic transcript view (#733, reported by @Oubi256)</li>
+                <li>Fix an opened session not showing the model and effort it ran at (#731, reported by @tianguanlong)</li>
+                <li>Fix the /compact and summary cards swapping places and the divider disappearing after reopening a session (#732, reported by @ShiningPluto)</li>
+                <li>Fix pasting outside the chat giving stale text after copying inside it (#728, reported by @ShiroeS45)</li>
+                <li>Fix transcript colors not following the IDE theme sync (#726, reported by @michael-meron)</li>
+                <li>Fix webview debug lines flooding idea.log (#725, reported by @EndiButler)</li>
+            </ul>
             <h3>0.38.2 - Now, a sub-agent can open in its own window or tab</h3>
             <ul>
                 <li>Add opening a sub-agent run in the side panel, the center window, a page or a new tab (#718, reported by @deniskrizanovic)</li>
@@ -305,7 +354,7 @@ tasks {
         // (the pinned packageManager field forces a specific version). Without
         // it, the install aborts under Gradle with ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY.
         environment("CI", "true")
-        commandLine("pnpm", "install", "--frozen-lockfile")
+        commandLine(pnpm + listOf("install", "--frozen-lockfile"))
         inputs.files(file("webview/package.json"), file("webview/pnpm-lock.yaml"))
         outputs.dir(file("webview/node_modules"))
     }
@@ -315,7 +364,7 @@ tasks {
         dependsOn("syncVersions")
         workingDir = file("backend")
         environment("CI", "true")
-        commandLine("pnpm", "install")
+        commandLine(pnpm + listOf("install"))
         inputs.files(fileTree("backend").include("package.json"))
         outputs.dir(file("backend/node_modules"))
     }
@@ -324,7 +373,7 @@ tasks {
         description = "Build the WebView frontend (Vite)"
         dependsOn("pnpmInstallWebview")
         workingDir = file("webview")
-        commandLine("pnpm", "run", "build")
+        commandLine(pnpm + listOf("run", "build"))
         inputs.dir(file("webview/src"))
         inputs.files(file("webview/package.json"), file("webview/vite.config.ts"))
         outputs.dir(file("webview/dist"))
@@ -350,7 +399,7 @@ tasks {
         val injectedEnv = loadBuildEnv(rootDir)
         injectedEnv.forEach { (k, v) -> environment(k, v) }
         environment("BUILD_INJECT_KEYS", injectedEnv.keys.joinToString(" "))
-        commandLine("pnpm", "run", "build")
+        commandLine(pnpm + listOf("run", "build"))
         inputs.dir(file("backend/src"))
         inputs.files(file("backend/esbuild.mjs"), file("backend/package.json"))
         // A .env change must invalidate the bundle, otherwise a key change is

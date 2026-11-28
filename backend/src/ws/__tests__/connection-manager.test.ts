@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { EventEmitter } from 'events';
 import { ConnectionManager } from '../connection-manager';
 import { ClientEnv } from '../../shared';
 import { MessageType } from '../../shared';
@@ -273,7 +274,7 @@ describe('ConnectionManager', () => {
     it('should kill all session processes and close all connections', () => {
       const ws = createMockWs();
       cm.addConnection(ws);
-      const mockProcess = { pid: 4242, kill: vi.fn() } as unknown as import('child_process').ChildProcess;
+      const mockProcess = { pid: 4242, kill: vi.fn(), once: vi.fn() } as unknown as import('child_process').ChildProcess;
       cm.setProcess('sess-1', mockProcess);
 
       cm.shutdownAll();
@@ -283,9 +284,142 @@ describe('ConnectionManager', () => {
     });
   });
 
+  describe('waiting for signalled CLIs to leave (graceful shutdown)', () => {
+    type FakeCli = import('child_process').ChildProcess & EventEmitter;
+
+    function createFakeCli(pid = 4242): FakeCli {
+      return Object.assign(new EventEmitter(), {
+        pid,
+        exitCode: null as number | null,
+        signalCode: null as NodeJS.Signals | null,
+        kill: vi.fn(),
+      }) as unknown as FakeCli;
+    }
+
+    function track(wait: Promise<void>): { done: boolean } {
+      const state = { done: false };
+      void wait.then(() => {
+        state.done = true;
+      });
+      return state;
+    }
+
+    beforeEach(() => {
+      vi.mocked(Claude.killTree).mockClear();
+    });
+
+    it('waits for the CLI that shutdownAll signalled until it reports close', async () => {
+      const proc = createFakeCli();
+      cm.setProcess('sess-1', proc);
+
+      cm.shutdownAll();
+      const state = track(cm.awaitSessionProcessExits(3_000));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.done).toBe(false);
+
+      proc.emit('close', null);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.done).toBe(true);
+    });
+
+    it('still reaches a CLI that has not left with the exit sweep after shutdownAll', () => {
+      const proc = createFakeCli();
+      cm.setProcess('sess-1', proc);
+      cm.shutdownAll();
+      vi.mocked(Claude.killTree).mockClear();
+
+      const killed = cm.killAllSessionProcesses('SIGKILL');
+
+      expect(killed).toBe(1);
+      expect(Claude.killTree).toHaveBeenCalledWith(proc, 'SIGKILL');
+    });
+
+    it('does not signal again, or wait for, a CLI that has already closed', async () => {
+      const proc = createFakeCli();
+      cm.setProcess('sess-1', proc);
+      Object.assign(proc, { signalCode: 'SIGTERM' });
+      proc.emit('close', null);
+
+      cm.shutdownAll();
+      const state = track(cm.awaitSessionProcessExits(3_000));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(state.done).toBe(true);
+      expect(Claude.killTree).not.toHaveBeenCalled();
+    });
+
+    it('waits for a CLI that exited but whose close has not fired yet', async () => {
+      const proc = createFakeCli();
+      cm.setProcess('sess-1', proc);
+      Object.assign(proc, { exitCode: 0 });
+
+      cm.shutdownAll();
+      const state = track(cm.awaitSessionProcessExits(3_000));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(state.done).toBe(false);
+    });
+
+    it('waits for a CLI the abandoned-session cleanup signalled just before shutdown', async () => {
+      const proc = createFakeCli();
+      const connId = cm.addConnection(createMockWs());
+      cm.setKeepAlive(true);
+      cm.subscribe(connId, 'sess-1');
+      cm.setProcess('sess-1', proc);
+      cm.removeConnection(connId);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(cm.getSession('sess-1')).toBeUndefined();
+
+      cm.shutdownAll();
+      const state = track(cm.awaitSessionProcessExits(3_000));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(state.done).toBe(false);
+    });
+
+    it('waits for a CLI whose session let go of it before it closed', async () => {
+      const proc = createFakeCli();
+      cm.setProcess('sess-1', proc);
+      cm.setProcess('sess-1', null);
+
+      cm.shutdownAll();
+      const state = track(cm.awaitSessionProcessExits(3_000));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(state.done).toBe(false);
+    });
+
+    it('gives up after the timeout when a CLI never closes', async () => {
+      cm.setProcess('sess-1', createFakeCli());
+      cm.shutdownAll();
+      const state = track(cm.awaitSessionProcessExits(3_000));
+
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state.done).toBe(true);
+    });
+
+    it('hands the idle shutdown to the host instead of exiting on its own', () => {
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+      exitSpy.mockClear();
+      const hostShutdown = vi.fn();
+      const proc = createFakeCli();
+      cm.setIdleShutdownHandler(hostShutdown);
+      cm.setProcess('sess-1', proc);
+
+      cm.setKeepAlive(false);
+      vi.advanceTimersByTime(60_001);
+
+      expect(hostShutdown).toHaveBeenCalledTimes(1);
+      expect(exitSpy).not.toHaveBeenCalled();
+      exitSpy.mockRestore();
+    });
+  });
+
   describe('session process management', () => {
     it('should set and get process for session', () => {
-      const proc = { kill: vi.fn() } as unknown as import('child_process').ChildProcess;
+      const proc = { kill: vi.fn(), once: vi.fn() } as unknown as import('child_process').ChildProcess;
       cm.getOrCreateSession('sess-1');
       cm.setProcess('sess-1', proc);
       expect(cm.getProcess('sess-1')).toBe(proc);
@@ -301,7 +435,7 @@ describe('ConnectionManager', () => {
     const killTree = Claude.killTree as unknown as ReturnType<typeof vi.fn>;
 
     function makeProcess() {
-      return { pid: 4242, kill: vi.fn() } as unknown as import('child_process').ChildProcess;
+      return { pid: 4242, kill: vi.fn(), once: vi.fn() } as unknown as import('child_process').ChildProcess;
     }
 
     beforeEach(() => {
@@ -435,7 +569,7 @@ describe('ConnectionManager', () => {
   // process actually runs under has to be remembered to notice a later change (#172).
   describe('session permission mode', () => {
     it('should set and get the mode the live process was spawned with', () => {
-      const proc = { kill: vi.fn() } as unknown as import('child_process').ChildProcess;
+      const proc = { kill: vi.fn(), once: vi.fn() } as unknown as import('child_process').ChildProcess;
       cm.setProcess('sess-1', proc);
       cm.setInputMode('sess-1', 'plan');
       expect(cm.getInputMode('sess-1')).toBe('plan');
@@ -446,7 +580,7 @@ describe('ConnectionManager', () => {
     });
 
     it('should clear the recorded mode when the process reference is cleared', () => {
-      const proc = { kill: vi.fn() } as unknown as import('child_process').ChildProcess;
+      const proc = { kill: vi.fn(), once: vi.fn() } as unknown as import('child_process').ChildProcess;
       cm.setProcess('sess-1', proc);
       cm.setInputMode('sess-1', 'plan');
 
@@ -569,7 +703,7 @@ describe('ConnectionManager', () => {
     });
 
     it('counts a session holding a live CLI with no client as orphaned', () => {
-      const proc = { pid: 4242, kill: vi.fn() } as unknown as import('child_process').ChildProcess;
+      const proc = { pid: 4242, kill: vi.fn(), once: vi.fn() } as unknown as import('child_process').ChildProcess;
       const connId = cm.addConnection(createMockWs());
       cm.subscribe(connId, 'sess-1');
       cm.setProcess('sess-1', proc);
@@ -678,6 +812,31 @@ describe('ConnectionManager', () => {
 
       cm.markSessionRead('child');
       expect(cm.getSessionActivity()).toEqual({});
+    });
+
+    it('tells every connection which sessions another window\'s backend holds, once per move (#711)', () => {
+      const announce = vi.spyOn(cm as unknown as { announceSessions: () => void }, 'announceSessions');
+      cm.setHeldElsewhere('held', true);
+      cm.setHeldElsewhere('held', true);
+      expect(cm.getSessionActivityPayload().heldElsewhere).toEqual(['held']);
+      cm.setHeldElsewhere('held', false);
+      cm.setHeldElsewhere('held', false);
+      expect(cm.getSessionActivityPayload().heldElsewhere).toEqual([]);
+      expect(announce).toHaveBeenCalledTimes(2);
+    });
+
+    // A tab that sent a message another window's backend holds opens a turn and ends it as soon as the message is
+    // handed over (#711). That report must not hide that the turn is still running over there.
+    it('keeps a turn another backend runs as running when a tab here reports its own turn done', () => {
+      cm.setExternalRunning('held', true);
+      cm.getOrCreateSession('held');
+      cm.reportSessionActivity('held', SessionActivity.Running);
+      cm.reportSessionActivity('held', SessionActivity.Idle); // the turn the tab opened ended: reads as done
+      expect(cm.getSessionActivity()).toEqual({ held: SessionActivity.Running });
+
+      // once the other program stops, the unread `done` shows
+      cm.setExternalRunning('held', false);
+      expect(cm.getSessionActivity()).toEqual({ held: SessionActivity.Done });
     });
 
     it('tells every connection when the unread state of a session another program ran moves, once per move', () => {
@@ -1221,6 +1380,154 @@ describe('ConnectionManager', () => {
     });
   });
 
+  // #753: splitting a chat editor tab shows the same panel in a second JCEF browser, which opens its
+  // own socket with the same panelId. Closing either view must leave the other one reachable.
+  describe('one panel shown by two views', () => {
+    function twoViews() {
+      const olderWs = createMockWs();
+      const older = cm.addConnection(olderWs, ClientEnv.JETBRAINS, 'panel-1');
+      const newerWs = createMockWs();
+      const newer = cm.addConnection(newerWs, ClientEnv.JETBRAINS, 'panel-1');
+      return { older, olderWs, newer, newerWs };
+    }
+
+    it('keeps the older view reachable after the newer one closes', () => {
+      const { older, newer } = twoViews();
+
+      cm.removeConnection(newer);
+
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBe(older);
+    });
+
+    it('keeps the newer view reachable after the older one closes', () => {
+      const { older, newer } = twoViews();
+
+      cm.removeConnection(older);
+
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBe(newer);
+    });
+
+    it('keeps the panel focused while one of its views is still open', () => {
+      const { newer } = twoViews();
+      cm.setLastFocusedPanelId('panel-1');
+
+      cm.removeConnection(newer);
+
+      expect(cm.getLastFocusedPanelId()).toBe('panel-1');
+      expect(cm.getRevealTarget()).toEqual({ kind: 'jcef', panelId: 'panel-1' });
+    });
+
+    it('sends to the view that was focused last, not to the one that connected last', () => {
+      const { older, newer } = twoViews();
+
+      cm.setLastFocusedPanelId('panel-1', older);
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBe(older);
+
+      cm.setLastFocusedPanelId('panel-1', newer);
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBe(newer);
+    });
+
+    it('falls back to the other view after the focused one closes', () => {
+      const { older, newer } = twoViews();
+      cm.setLastFocusedPanelId('panel-1', older);
+
+      cm.removeConnection(older);
+
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBe(newer);
+    });
+
+    it('ignores a focus report from a connection that does not show the panel', () => {
+      const { newer } = twoViews();
+      const elsewhere = cm.addConnection(createMockWs(), ClientEnv.JETBRAINS, 'panel-2');
+
+      cm.setLastFocusedPanelId('panel-1', elsewhere);
+
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBe(newer);
+      expect(cm.getConnectionIdByPanelId('panel-2')).toBe(elsewhere);
+    });
+
+    it('delivers a native drop to the view that is left', () => {
+      const { olderWs, newer } = twoViews();
+      cm.removeConnection(newer);
+
+      expect(cm.deliverNativeDrop('panel-1', [{ path: '/tmp/a.txt', type: 'file' }])).toBe(true);
+      expect(olderWs.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the panel once its last view closes', () => {
+      const { older, newer } = twoViews();
+      cm.setLastFocusedPanelId('panel-1');
+
+      cm.removeConnection(newer);
+      cm.removeConnection(older);
+
+      expect(cm.getConnectionIdByPanelId('panel-1')).toBeNull();
+      expect(cm.getLastFocusedPanelId()).toBeNull();
+    });
+  });
+
+  // #753: a key or a file drop belongs to one view of a split tab, whichever was focused last, so the
+  // IDE names the view and each view says which one it is when it connects.
+  describe('a command that names its view', () => {
+    const entries = [{ path: '/tmp/a.txt', type: 'file' as const }];
+
+    function view(viewId: string | null) {
+      const ws = createMockWs();
+      const id = cm.addConnection(ws, ClientEnv.JETBRAINS, 'panel-1', null, viewId);
+      return { id, ws };
+    }
+
+    it('goes to that view even when the other one was focused last', () => {
+      const left = view('view-left');
+      const right = view('view-right');
+      cm.setLastFocusedPanelId('panel-1', left.id);
+
+      expect(cm.getConnectionIdByPanelId('panel-1', 'view-right')).toBe(right.id);
+    });
+
+    it('drops a file on that view, not on the focused one', () => {
+      const left = view('view-left');
+      const right = view('view-right');
+      cm.setLastFocusedPanelId('panel-1', left.id);
+
+      expect(cm.deliverNativeDrop('panel-1', entries, 'view-right')).toBe(true);
+
+      expect(right.ws.send).toHaveBeenCalledTimes(1);
+      expect(left.ws.send).not.toHaveBeenCalled();
+    });
+
+    it('holds a dragged file for that view to flush', () => {
+      const left = view('view-left');
+      const right = view('view-right');
+      cm.setLastFocusedPanelId('panel-1', left.id);
+
+      expect(cm.setNativeDropStash('panel-1', entries, 'view-right')).toBe(true);
+
+      expect(cm.takeNativeDropStash(right.id)).toEqual(entries);
+      expect(cm.takeNativeDropStash(left.id)).toBeNull();
+    });
+
+    it('goes to the newest connection of that view after it reconnects', () => {
+      view('view-left');
+      const again = view('view-left');
+
+      expect(cm.getConnectionIdByPanelId('panel-1', 'view-left')).toBe(again.id);
+    });
+
+    it('is not handed to another view when the named one is not connected', () => {
+      view('view-left');
+
+      expect(cm.getConnectionIdByPanelId('panel-1', 'view-right')).toBeNull();
+      expect(cm.deliverNativeDrop('panel-1', entries, 'view-right')).toBe(false);
+    });
+
+    it('may go to a connection that never said which view it is', () => {
+      const unnamed = view(null);
+
+      expect(cm.getConnectionIdByPanelId('panel-1', 'view-left')).toBe(unnamed.id);
+    });
+  });
+
   describe('pickScheduledDeliveryTarget', () => {
     it('1: delivers through a live tab already subscribed to the session (no switch)', () => {
       const conn = cm.addConnection(createMockWs(), ClientEnv.JETBRAINS, 'panel-1');
@@ -1384,7 +1691,7 @@ describe('ConnectionManager — the session remembers its working directory', ()
 
     function session() {
       cm.getOrCreateSession('sess-t');
-      cm.setProcess('sess-t', { pid: 1 } as never);
+      cm.setProcess('sess-t', { pid: 1, once: vi.fn() } as never);
     }
     const emit = (type: string) => cm.broadcastToSession('sess-t', MessageType.CLI_EVENT, cliEvent(type));
 

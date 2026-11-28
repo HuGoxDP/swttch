@@ -145,6 +145,21 @@
       "steerMessage": "Steer the current run...",
       "followUp": "{{send}} to send, {{queue}} to queue for later"
     },
+    "history": {
+      "guard": "Press Up again to browse history",
+      "guardKeepsDraft": "Press Up again to browse history (your draft is kept)",
+      "position": "History {{index}}/{{total}}",
+      "modified": "Edited",
+      "restoreDraft": "<kbd>↓</kbd> to restore your draft",
+      "edits": "Edits",
+      "modal": {
+        "title": "History",
+        "recall": "Load into input",
+        "revert": "Discard edit",
+        "unavailable": "This message could not be read.",
+        "empty": "(empty)"
+      }
+    },
     "renameSuggestion": {
       "hint": "(Tab to accept)"
     },
@@ -290,6 +305,8 @@
     "card": {
       "title": "Claude proposed a plan",
       "openPlan": "Open plan",
+      "collapsePlan": "Collapse",
+      "expandPlan": "Expand",
       "revisePlaceholder": "What should change? (optional)",
       "back": "Back",
       "reviseSubmit": "Revise",
@@ -470,9 +487,12 @@
         "bash": "Allow all Bash commands this session",
         "read": "Allow all reads this session",
         "mcp": "Allow all {{scope}} this session",
-        "default": "Allow all {{tool}} this session"
+        "default": "Allow all {{tool}} this session",
+        "claudeFolder": "Allow edits in this project’s .claude folder this session",
+        "claudeUserFolder": "Allow edits in your ~/.claude folder this session"
       },
       "sessionAllowHint": "Doesn’t ask again until this session ends",
+      "sessionAllowEditHint": "Keeps the current mode. Doesn’t ask about edits again until this session ends",
       "sessionAllowEnableHint": "Shows a warning first",
       "moreAllowOptions": "More allow options",
       "scope": {
@@ -503,6 +523,8 @@
     "allowTool": "Allow {{tool}}?",
     "sessionLabel": {
       "edit": "Yes, allow all edits this session",
+      "claudeFolder": "Yes, allow edits in this project’s .claude folder this session",
+      "claudeUserFolder": "Yes, allow edits in your ~/.claude folder this session",
       "bash": "Yes, allow all commands this session",
       "delete": "Yes, allow all deletions this session",
       "read": "Yes, allow all reads this session",
@@ -1364,7 +1386,32 @@
     "codeBlock": "code block"
   },
   "answerNotDelivered": {
-    "otherBackend": "This session is running in another window, so the question has to be answered there. Your answer was not sent.",
+    "otherBackend": "Another backend is running this session, so the question has to be answered there. Your answer was not sent.",
     "notRunning": "Claude is not running for this session, so your answer was not sent. Send a message to start it again."
+  },
+  "takeOver": {
+    "message": "Another backend is running this session.",
+    "button": "Take over",
+    "waiting": "Waiting for the turn to end…",
+    "cancelWait": "Stop waiting",
+    "failed": "Could not take this session over.",
+    "dialogTitle": "Take over this session?",
+    "dialogWhy": "There is one backend per IDE project window and one per Swttch opened in a browser. This session was started from a different one, so that backend holds its Claude process.",
+    "dialogIdle": "Another backend holds this session. If you take it over, that backend can no longer send messages in it.",
+    "dialogRunning": "Another backend is working on this session. Taking it over now interrupts the work in progress.",
+    "dialogAwaiting": "Another backend is waiting for an answer to a permission request or a question. Taking the session over cancels that request.",
+    "dialogDetail": "Working folder: {{folder}}\nBackend process: {{pid}}",
+    "dialogCancel": "Cancel",
+    "dialogConfirm": "Take over",
+    "dialogAfterTurn": "Take over when it ends",
+    "dialogNow": "Interrupt and take over",
+    "dialogLoading": "Checking what the other backend is doing…"
+  },
+  "messageNotDelivered": {
+    "heldElsewhere": "Another backend is running this session, and it did not take your message. Send it again, or take the session over."
+  },
+  "transcriptMenu": {
+    "copy": "Copy",
+    "downloadLog": "Download plugin front log"
   }
 }

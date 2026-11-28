@@ -1,3 +1,5 @@
+import { rectMetrics } from './zoomRects';
+
 /**
  * DOM Selection utilities for contentEditable plain-text offset mapping.
  *
@@ -149,6 +151,22 @@ export function pointToTextOffset(
 // ---------------------------------------------------------------------------
 
 /**
+ * The plain-text offset where the selection begins, or the caret when nothing is selected. Returns 0 if there is no
+ * selection or the selection is outside `root`.
+ */
+export function getSelectionStartOffset(root: HTMLElement): number {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return 0;
+  const { startContainer, startOffset } = selection.getRangeAt(0);
+  if (!root.contains(startContainer)) return 0;
+  // Measured as a range, which also reads a point between the children of an element.
+  const before = document.createRange();
+  before.selectNodeContents(root);
+  before.setEnd(startContainer, startOffset);
+  return before.toString().length;
+}
+
+/**
  * Return the current caret (focus) position as a plain-text offset relative to
  * `root.textContent`. Returns 0 if there is no selection or the selection is
  * outside `root`.
@@ -193,8 +211,10 @@ function scrollCaretIntoView(root: HTMLElement, range: Range): void {
   // All-zero rects mean the environment does no layout — nothing to scroll to.
   if (rootRect.height === 0 && rootRect.width === 0) return;
 
-  const above = caretRect.top - rootRect.top;
-  const below = caretRect.bottom - rootRect.bottom;
+  // Rectangles are not in the pixels `scrollTop` is in under the UI zoom (see zoomRects).
+  const { toFixed } = rectMetrics();
+  const above = toFixed(caretRect.top - rootRect.top);
+  const below = toFixed(caretRect.bottom - rootRect.bottom);
   if (above < 0) {
     root.scrollTop += above;
   } else if (below > 0) {

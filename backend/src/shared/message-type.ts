@@ -527,6 +527,12 @@ export enum MessageType {
    */
   SAVE_SENT_FILES = 'SAVE_SENT_FILES',
   /**
+   * Save the front log file the webview has just sent up with UPLOAD_FILE_CHUNK where the person chooses (the host's own
+   * save dialog), `{ path, suggestedName }`. The uploaded copy is removed whatever the answer.
+   * Inbound webview->backend; ACKed with `{ path }` (null when cancelled) or `{ error }`.
+   */
+  SAVE_FRONTEND_LOG = 'SAVE_FRONTEND_LOG',
+  /**
    * Show a file in the system's file manager with the file selected. Inbound
    * webview→backend, then sent on to the IDE (Node→Kotlin) in JetBrains mode, or
    * done by the backend itself in a browser.
@@ -658,6 +664,22 @@ export enum MessageType {
    */
   GET_SESSION_ACTIVITY = 'GET_SESSION_ACTIVITY',
   /**
+   * Which backend holds this session's CLI and what it is doing: `{ holder: { activity, workingDir, ownerPid } | null }`
+   * (null when no other backend holds it). The take-over bar reads it to word its confirmation.
+   * inbound webview→backend
+   */
+  GET_SESSION_HOLDER = 'GET_SESSION_HOLDER',
+  /**
+   * Take a session's CLI over from the backend that holds it: that backend stops its CLI, and this one starts its own.
+   * `{ sessionId, mode: 'now' | 'afterTurn' }`: `now` interrupts a turn in flight first, `afterTurn` waits for it to end.
+   * Answered once the CLI here is running (or with the reason it could not be taken). inbound webview→backend
+   */
+  TAKE_OVER_SESSION = 'TAKE_OVER_SESSION',
+  /**
+   * Stop waiting in a TAKE_OVER_SESSION of mode `afterTurn`. `{ sessionId }`. inbound webview→backend
+   */
+  CANCEL_TAKE_OVER_SESSION = 'CANCEL_TAKE_OVER_SESSION',
+  /**
    * The user has now looked at this session, so a finished turn stops counting
    * as unread. Each host sends it under the condition it already uses for its
    * own unread badge: a browser tab becoming visible, a JetBrains editor tab
@@ -748,11 +770,11 @@ export enum MessageType {
   // -- Native drag & drop --
   /** Flush buffered native-drop entries for the active drag. */
   NATIVE_DROP_FLUSH = 'NATIVE_DROP_FLUSH',
-  /** CEF saw a file drag ENTER the panel, carrying { panelId, entries }. Buffered rather than attached, because the pointer is still holding the file and may leave again; the page's flush is what releases it. Kotlin→Node */
+  /** CEF saw a file drag ENTER the panel, carrying { panelId, viewId, entries } (viewId names which view of a split tab). Buffered rather than attached, because the pointer is still holding the file and may leave again; the page's flush is what releases it. Kotlin→Node */
   NATIVE_DROP = 'NATIVE_DROP',
-  /** A file drop already LANDED, at the Swing or IDE layer rather than in the page, carrying { panelId, entries }. Attached immediately: on Windows the page never receives a drop event, so there is no flush coming to release a buffer. Kotlin→Node */
+  /** A file drop already LANDED, at the Swing or IDE layer rather than in the page, carrying { panelId, viewId, entries }. Attached immediately: on Windows the page never receives a drop event, so there is no flush coming to release a buffer. Kotlin→Node */
   NATIVE_DROP_DELIVER = 'NATIVE_DROP_DELIVER',
-  /** A drop landed at the Swing layer carrying data the IDE could not turn into files, carrying { panelId }. Kotlin→Node. The backend relays it with no payload to that panel's webview (outbound backend→webview), which tells the person instead of leaving the drop silent. */
+  /** A drop landed at the Swing layer carrying data the IDE could not turn into files, carrying { panelId, viewId }. Kotlin→Node. The backend relays it with no payload to that panel's webview (outbound backend→webview), which tells the person instead of leaving the drop silent. */
   NATIVE_DROP_FAILED = 'NATIVE_DROP_FAILED',
 
   // -- Panel focus routing --
@@ -772,6 +794,18 @@ export enum MessageType {
   // -- Session sends --
   /** Ask for the index of every send the USER typed in one session, as {workingDir, sessionId}. The reply carries one row per send — uuid, timestamp and a truncated preview — so the send index can draw a tick for the whole session while the transcript itself is still paged. Never carries the entries: a prompt drags whatever was pasted into it, up to 21MB of base64 in the worst session measured here. inbound webview→backend */
   GET_SESSION_SENDS = 'GET_SESSION_SENDS',
+  /**
+   * Read a session's composer draft (`{ sessionId, have }`; `have` names the pictures the asker holds already).
+   * Resolves to `{ status, draft, editedAt, blobs }`, with `draft` null when there is none. inbound webview→backend
+   */
+  GET_COMPOSER_DRAFT = 'GET_COMPOSER_DRAFT',
+  /**
+   * Keep a session's composer draft (`{ workingDir, sessionId, draft, blobs }`). The backend stamps it with the time
+   * it received it and resolves to `{ status, editedAt }`. inbound webview→backend
+   */
+  SAVE_COMPOSER_DRAFT = 'SAVE_COMPOSER_DRAFT',
+  /** Another window kept a new composer draft (`{ sessionId, draft, editedAt }`, without picture bytes). outbound backend→webview */
+  COMPOSER_DRAFT_CHANGED = 'COMPOSER_DRAFT_CHANGED',
   /** Ask for the newest entries of one session without opening it, as {workingDir, sessionId, limit?}. The reply carries {messages}, the entries exactly as the session's record holds them, so the card of a session another session started can say what that session is doing or did last. It does not subscribe this connection to the session and does not mark it as spawned. inbound webview→backend */
   GET_SESSION_TAIL = 'GET_SESSION_TAIL',
   /** Ask for the title of the Claude Desktop session that started this one, as {sessionId} (the CLI session id). The reply is {title} when Desktop's own session files name a starter with a title, and carries no title otherwise. The first message of a session another session started shows it in the line over its Task and Context cards. inbound webview→backend */
@@ -987,8 +1021,8 @@ export enum MessageType {
    * gives every native text field: Ctrl+A/B/D/E/F/H/K/L/N/O/P/T/V/Y) in this
    * tab's webview. Carries { key, shift }: the lowercase letter (see
    * EmacsTextKey) and whether Shift was held, both read by the IDE from its
-   * own key event; Kotlin also sends { panelId } so the backend can route it
-   * to that panel only. It exists because JCEF off-screen rendering on macOS
+   * own key event; Kotlin also sends { panelId, viewId } so the backend can
+   * route it to that view only. It exists because JCEF off-screen rendering on macOS
    * reports every Ctrl+letter to the page as Ctrl+A, so a DOM keydown cannot
    * tell B from F and only the IDE side can say which letter was pressed. The
    * webview performs the caret move or the edit itself.
@@ -999,7 +1033,7 @@ export enum MessageType {
    * the IDE's Undo or Redo keystroke (Cmd+Z / Cmd+Shift+Z on macOS; Ctrl+Z /
    * Ctrl+Shift+Z and Ctrl+Y elsewhere) while this tab's webview had focus.
    * Carries { command }: 'undo' or 'redo' (see EditHistoryCommand); Kotlin also
-   * sends { panelId } so the backend can route it to that panel only. It
+   * sends { panelId, viewId } so the backend can route it to that view only. It
    * exists because the IDE's keymap runs its own Undo/Redo action before the
    * page sees the keystroke whenever the IDE has an undoable change, so a file
    * move elsewhere in the IDE was undone instead of the text in the prompt
@@ -1011,8 +1045,8 @@ export enum MessageType {
    * Node↔Kotlin notification, then outbound backend→webview. The user pressed
    * Ctrl+Alt+I, the keystroke that cycles the chat's Transcript view (Normal,
    * Thinking, Verbose, classic), while this tab's webview had focus. Carries
-   * nothing but the { panelId } Kotlin sends so the backend can route it to
-   * that panel only. It exists because the IDE's keymap binds Ctrl+Alt+I to its
+   * nothing but the { panelId, viewId } Kotlin sends so the backend can route
+   * it to that view only. It exists because the IDE's keymap binds Ctrl+Alt+I to its
    * own action ("Auto-Indent Lines" in an editor) and JCEF off-screen
    * rendering reports every Ctrl+letter to the page as Ctrl+A, so a DOM keydown
    * never says Ctrl+Alt+I was pressed. The IDE claims the keystroke for the
@@ -1040,15 +1074,24 @@ export enum MessageType {
   SET_PRIMARY_SELECTION = 'SET_PRIMARY_SELECTION',
   /**
    * The webview asks the host for what is on the system clipboard, carrying
-   * { workingDir }, when a paste arrived with nothing on its own clipboard (#278).
-   * The ACK carries { text, image }, each null when the clipboard holds none of
-   * it, and image is { mimeType, base64 }. Asked by the webview because on a
+   * { workingDir, textOnly? }, when a paste arrived with nothing on its own
+   * clipboard (#278) or to check one the browser performed (#715). The ACK carries
+   * { text, image }, each null when the clipboard holds none of it, and image is
+   * { mimeType, base64 }. With textOnly, sent for a plain text field (#752), only
+   * the text is answered and files are not handed to the chat. Asked by the webview because on a
    * Wayland desktop the embedded browser (a separate X11 process since IDE 2025.3)
    * is not handed the clipboard of the IDE window, while the IDE process can read
    * it. The browser bridge answers with nothing: a browser reads its own
    * clipboard. inbound webview→backend, then Node↔Kotlin
    */
   GET_CLIPBOARD = 'GET_CLIPBOARD',
+  /**
+   * The webview asks the host for the text of the Linux PRIMARY selection, carrying
+   * { workingDir }, after a middle-click paste: the reading counterpart of
+   * SET_PRIMARY_SELECTION (#754). The ACK carries { text }, null where there is no
+   * such buffer or it holds no text. inbound webview→backend, then Node↔Kotlin
+   */
+  GET_PRIMARY_SELECTION = 'GET_PRIMARY_SELECTION',
   /**
    * The webview asks the host to put text on the system clipboard, carrying
    * { text, workingDir }, when the user copies something in the chat (a copy

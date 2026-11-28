@@ -45,7 +45,9 @@ import { startHostLivenessWatchdog } from './core/host-liveness';
 import { createLifecycleJournal } from './logging/lifecycle-journal';
 import { ClientEnv, MessageType, parseEditHistoryCommand, parseEmacsTextKeyPress } from './shared';
 import type { NativeDropEntry } from './core/types';
-import { drainMcpContainerReclaims } from './core/mcp-container-reclaimer';
+import { drainMcpContainerReclaims, reclaimLiveMcpContainers } from './core/mcp-container-reclaimer';
+import { removeOwnSessionMcpConfigs, sweepStaleSessionMcpConfigs } from './core/claude-process';
+import { sweepStaleSessionGrantSettings } from './core/features/sessionGrants';
 
 /**
  * JetBrains 모드: JETBRAINS_MODE=true 환경변수로 감지
@@ -209,6 +211,14 @@ async function startServerWithRetry(
 }
 
 /**
+ * The view a panel-scoped command from the IDE names. A split tab shows one panel in two
+ * views, and this says which of them the key was pressed in or the file was dropped on.
+ */
+function parseViewId(raw: unknown): string | undefined {
+  return typeof raw === 'string' && raw ? raw : undefined;
+}
+
+/**
  * Validate NATIVE_DROP `params.entries` arriving over JSON-RPC. Kotlin builds
  * each entry as `{ path: string; type: "file" | "folder" }`, but the value lands
  * here as `unknown`, so we narrow it explicitly. Malformed elements are dropped
@@ -320,6 +330,9 @@ async function main() {
   // from the registry entries the sweep just retired (#363).
   const { mcpContainers } = await sweepOrphanCliProcesses();
   await removeContainersById(mcpContainers);
+  // The same backend never removed its session MCP config files either, or the permission files beside them.
+  sweepStaleSessionMcpConfigs();
+  sweepStaleSessionGrantSettings();
 
   const bridges: BridgeMap = {
     [ClientEnv.BROWSER]: new BrowserBridge(),
@@ -368,6 +381,7 @@ async function main() {
     if (killed > 0) {
       console.error('[node-backend]', `Exit sweep: SIGKILLed ${killed} CLI process tree(s)`);
     }
+    removeOwnSessionMcpConfigs();
   });
 
   // Stash native drop paths on drag-enter; the webview will flush them on its drop event.
@@ -398,9 +412,10 @@ async function main() {
 
   (bridges[ClientEnv.JETBRAINS] as JetBrainsBridge).onNotification(MessageType.NATIVE_DROP, (_method, params) => {
     const panelId = typeof params.panelId === 'string' ? params.panelId : '';
+    const viewId = parseViewId(params.viewId);
     const entries = parseNativeDropEntries(params.entries);
     if (!panelId || entries.length === 0) return;
-    const stashed = connections.setNativeDropStash(panelId, entries);
+    const stashed = connections.setNativeDropStash(panelId, entries, viewId);
     if (!stashed) {
       console.error('[node-backend]', `[NATIVE_DROP] stash failed — no connection for panelId=${panelId}`);
     }
@@ -411,9 +426,10 @@ async function main() {
   // page's own drop handler, and on Windows that handler never runs (#481).
   (bridges[ClientEnv.JETBRAINS] as JetBrainsBridge).onNotification(MessageType.NATIVE_DROP_DELIVER, (_method, params) => {
     const panelId = typeof params.panelId === 'string' ? params.panelId : '';
+    const viewId = parseViewId(params.viewId);
     const entries = parseNativeDropEntries(params.entries);
     if (!panelId || entries.length === 0) return;
-    const delivered = connections.deliverNativeDrop(panelId, entries);
+    const delivered = connections.deliverNativeDrop(panelId, entries, viewId);
     if (!delivered) {
       console.error('[node-backend]', `[NATIVE_DROP_DELIVER] no connection for panelId=${panelId}`);
     }
@@ -424,8 +440,9 @@ async function main() {
   // payload: the webview owns the sentence, and the IDE's own reason is in its log.
   (bridges[ClientEnv.JETBRAINS] as JetBrainsBridge).onNotification(MessageType.NATIVE_DROP_FAILED, (_method, params) => {
     const panelId = typeof params.panelId === 'string' ? params.panelId : '';
+    const viewId = parseViewId(params.viewId);
     if (!panelId) return;
-    const connectionId = connections.getConnectionIdByPanelId(panelId);
+    const connectionId = connections.getConnectionIdByPanelId(panelId, viewId);
     if (!connectionId) {
       console.error('[node-backend]', `[NATIVE_DROP_FAILED] no connection for panelId=${panelId}`);
       return;
@@ -464,13 +481,14 @@ async function main() {
   // press nobody is looking at must not replay into a field later.
   (bridges[ClientEnv.JETBRAINS] as JetBrainsBridge).onNotification(MessageType.EMACS_TEXT_KEY_PRESSED, (_method, params) => {
     const panelId = typeof params.panelId === 'string' ? params.panelId : '';
+    const viewId = parseViewId(params.viewId);
     if (!panelId) return;
     const press = parseEmacsTextKeyPress(params);
     if (!press) {
       console.error('[node-backend]', `[EMACS_TEXT_KEY_PRESSED] dropped: unknown key=${String(params.key)}`);
       return;
     }
-    const connectionId = connections.getConnectionIdByPanelId(panelId);
+    const connectionId = connections.getConnectionIdByPanelId(panelId, viewId);
     if (!connectionId) {
       console.error('[node-backend]', `[EMACS_TEXT_KEY_PRESSED] no connection for panelId=${panelId}`);
       return;
@@ -486,13 +504,14 @@ async function main() {
   // replay into a field later.
   (bridges[ClientEnv.JETBRAINS] as JetBrainsBridge).onNotification(MessageType.EDIT_HISTORY_COMMAND_REQUESTED, (_method, params) => {
     const panelId = typeof params.panelId === 'string' ? params.panelId : '';
+    const viewId = parseViewId(params.viewId);
     if (!panelId) return;
     const command = parseEditHistoryCommand(params.command);
     if (!command) {
       console.error('[node-backend]', `[EDIT_HISTORY_COMMAND_REQUESTED] dropped: unknown command=${String(params.command)}`);
       return;
     }
-    const connectionId = connections.getConnectionIdByPanelId(panelId);
+    const connectionId = connections.getConnectionIdByPanelId(panelId, viewId);
     if (!connectionId) {
       console.error('[node-backend]', `[EDIT_HISTORY_COMMAND_REQUESTED] no connection for panelId=${panelId}`);
       return;
@@ -508,8 +527,9 @@ async function main() {
   // looking at must not cycle a view later.
   (bridges[ClientEnv.JETBRAINS] as JetBrainsBridge).onNotification(MessageType.CYCLE_TRANSCRIPT_VIEW, (_method, params) => {
     const panelId = typeof params.panelId === 'string' ? params.panelId : '';
+    const viewId = parseViewId(params.viewId);
     if (!panelId) return;
-    const connectionId = connections.getConnectionIdByPanelId(panelId);
+    const connectionId = connections.getConnectionIdByPanelId(panelId, viewId);
     if (!connectionId) {
       console.error('[node-backend]', `[CYCLE_TRANSCRIPT_VIEW] no connection for panelId=${panelId}`);
       return;
@@ -726,7 +746,25 @@ async function main() {
   });
   settingsWatcher.startGlobalWatchers();
 
-  async function shutdown(signal: string) {
+  // One teardown, however many reasons arrive for it: a terminal closing delivers SIGHUP
+  // and then reads as a dead parent, and Ctrl+C gets pressed twice. A second run would
+  // find the log already closing and exit before the first had flushed it.
+  let shuttingDown = false;
+
+  function shutdown(signal: string): void {
+    if (shuttingDown) {
+      console.error('[node-backend]', `${signal} received, already shutting down`);
+      return;
+    }
+    shuttingDown = true;
+    // A teardown that throws still ends the process: the guard above would turn every
+    // later signal away.
+    void teardown(signal)
+      .catch((err) => console.error('[node-backend]', 'Shutdown failed part way:', err))
+      .finally(() => process.exit(0));
+  }
+
+  async function teardown(signal: string) {
     // Written before any teardown runs. Whatever the reason turns out to be, the line
     // that names it has to survive the exit that follows, and it carries the evidence the
     // verdict was made on rather than the verdict alone: knowing a backend stopped for
@@ -744,12 +782,15 @@ async function main() {
     stopSettingsWatcher();
     connections.shutdownAll();
     close();
+    // Not left to each CLI's exit: the plugin allows 1.5 seconds before it kills us.
+    reclaimLiveMcpContainers();
 
     // Let the signalled CLIs actually exit, then let the reclaims their deaths
     // triggered finish, before this process exits out from under them. The order
-    // matters: a reclaim only starts from a CLI's `close`, so draining first
-    // drains nothing and the containers the last live session held are stranded
-    // (#363, observed when the IDE went away and took the backend with it).
+    // matters: the reclaim that sees everything a CLI started begins at its `close`,
+    // so draining first would exit before it had run and strand the containers the
+    // last live session held (#363, observed when the IDE went away and took the
+    // backend with it).
     //
     // Both waits are bounded — shutdown must not hang on a CLI that will not die,
     // and anything missed here is still caught by the next backend's orphan sweep.
@@ -759,8 +800,6 @@ async function main() {
     // 로그 스트림 flush 대기 (최대 5초)
     const timeoutPromise = new Promise<void>((resolve) => setTimeout(resolve, 5000));
     await Promise.race([getLogger().close(), timeoutPromise]);
-
-    process.exit(0);
   }
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -770,6 +809,8 @@ async function main() {
   // backend (pre-fix they died with us for free). Without
   // this handler the process-group isolation itself would mint a new orphan class.
   process.on('SIGHUP', () => shutdown('SIGHUP'));
+  // The zero-connection timeout takes the same path, so it waits for the CLIs too.
+  connections.setIdleShutdownHandler(() => shutdown('idle-timeout'));
 
   // Parent-death watchdog: when the process that spawned this backend dies, the
   // backend exits — in every mode, regardless of any browser/tunnel client.

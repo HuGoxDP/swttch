@@ -1,6 +1,6 @@
 import { useOptionalWorkflowState } from '@/contexts/WorkflowStateContext';
 import { withLiveTaskNotices } from './liveTaskNotices';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, startTransition } from 'react';
 import { ChevronDownIcon } from '@heroicons/react/20/solid';
 import { DictationProvider } from './ChatInput/DictationProvider';
 import { ListeningNotice } from './ListeningNotice';
@@ -15,6 +15,8 @@ import { REPLIED_IN_CHAT_ANSWER, repliedInChatAnswers } from './AskUserQuestionI
 import { usesDesktopPermissionCard } from './PermissionBanner/DesktopPermissionCard';
 import { AskUserQuestionInputPanel } from './AskUserQuestionInputPanel';
 import { AcceptPlanPanel } from './AcceptPlanPanel';
+import { PendingPlanContext } from './AcceptPlanPanel/PendingPlanContext';
+import { PendingQuestionContext } from './AskUserQuestionInputPanel/PendingQuestionContext';
 import { BannerArea } from './BannerArea';
 import { SettingsFileProblemBanner } from './SettingsFileProblemBanner';
 import { MigrationBanner } from './MigrationBanner';
@@ -44,6 +46,8 @@ import { useMcpServers, MCP_SERVERS_QUERY_KEY } from '@/hooks/useMcpServers';
 import { useQueryClient } from '@tanstack/react-query';
 import { MissingFolderBar } from './MissingFolderBar';
 import { ArchivedChatInputSlot } from './ArchivedSessionBar';
+import { HeldElsewhereInputSlot } from './HeldElsewhereBar';
+import { useSessionHeldElsewhere } from '@/hooks/useSessionHeldElsewhere';
 import { isArchivedMark } from '@/components/SessionList/archive';
 import { useWorkingDirGone } from '@/hooks/useWorkingDirGone';
 import { useChatStreamContext } from '../../contexts/ChatStreamContext';
@@ -64,10 +68,15 @@ import { reuseSections } from './reuseSections';
 import type { SendSection } from './groupIntoSendSections';
 import { mergeSplitThinkingMessages } from './mergeSplitThinkingMessages';
 import { restoreQueuedMessages } from './restoreQueuedMessages';
+import { buildEntries } from './sendList';
+import { SendListContext } from './SendListContext';
 import { hideCliNotes } from './hideCliNotes';
 import { placeCompactCommand } from './placeCompactCommand';
 import { splitSectionsAtGap } from './windowGapSections';
 import { ENTRY_UUID_ATTRIBUTE, useScrollAnchor } from './useScrollAnchor';
+import { ReadBeforeCommit } from './ReadBeforeCommit';
+import { withoutSplitResults } from './withoutSplitResults';
+import { useManualScrollAnchoring } from './useManualScrollAnchoring';
 import { useChatWindowConfig } from '@/hooks/useChatWindowConfig';
 import { firstUuidOf, nextStep } from '@/utils/transcriptWindow';
 import { useTranslation } from '@/i18n';
@@ -81,6 +90,7 @@ import { ChatFollowContext } from './ChatFollowContext';
 import { carriedSend } from './SendIndex/carriedSend';
 import { useSessionSends } from '@/hooks/useSessionSends';
 import type { SessionSend } from '@/shared';
+import { rectMetrics } from '@/utils/zoomRects';
 
 /** Stable empty list, so a session with no index yet does not re-render everything each time. */
 const EMPTY_SENDS: SessionSend[] = [];
@@ -157,6 +167,7 @@ function ChatPageContent() {
   // The archived bar takes the keyboard focus (on its new-session button) only when the session was archived while it
   // was open, however that came about, and not when an archived session is merely opened.
   const currentSessionArchived = isArchivedMark(currentSession?.sessionMark);
+  const heldElsewhere = useSessionHeldElsewhere(currentSessionId);
   // `lastSeenArchived`: whether the open session's row said archived the last time the row was in the list; null before
   // the row was ever seen. Opening a session loads the list a moment later, and a row that arrives archived is an
   // archived session being opened, not one archived while open. A moment without the row (the list is read anew)
@@ -190,7 +201,7 @@ function ChatPageContent() {
   // send them through the normal composer path (independent of any limit banner).
   useScheduledDelivery();
   const { pending: pendingUserAnswer, dismiss } = usePendingAskUserQuestion(messages, isStreaming);
-  const { pending: pendingPermission, approve: approvePermission, approveForSession, approveAlways, deny: denyPermission } = usePendingPermissions();
+  const { pending: pendingPermission, approve: approvePermission, approveForSession, approveAlways, approveAcceptEdits, deny: denyPermission } = usePendingPermissions();
   const { pending: pendingPlan, approve: approvePlan, deny: denyPlan } = usePendingPlanApproval();
   /**
    * The CLI has stopped and is waiting for this user to answer something.
@@ -269,6 +280,9 @@ function ChatPageContent() {
     releaseFollow,
   } = useChatAutoScroll(currentSessionId, messages, isStreaming);
 
+  // For a browser that does not hold the reader's place by itself (WebKit before Safari 27), see the hook.
+  const { note: noteManualAnchor } = useManualScrollAnchoring(scrollContainerRef, autoFollowRef);
+
   // Page tracking refs. One request for a page is in flight at a time, whichever side of the
   // transcript it is for; `loadingPage` says which, so the right indicator is drawn.
   const isLoadingMoreRef = useRef(false);
@@ -341,9 +355,11 @@ function ChatPageContent() {
     const merged = mergeToolResults(mergeSplitThinkingMessages(hideCliNotes(placeCompactCommand(restoreQueuedMessages(messages)))), {
       keepTaskNotices: transcriptViewMode !== null,
     });
+    // Not the results whose calls are on a page still to come (see withoutSplitResults).
+    const shown = withoutSplitResults(merged, messages, windowGap, hasMoreOlder);
     // The notice of a task whose end this screen saw, until the CLI's own is read back (next-gen view only).
-    return transcriptViewMode !== null ? withLiveTaskNotices(merged, taskList ?? [], liveEndedIds) : merged;
-  }, [messages, transcriptViewMode, taskList, liveEndedIds]);
+    return transcriptViewMode !== null ? withLiveTaskNotices(shown, taskList ?? [], liveEndedIds) : shown;
+  }, [messages, windowGap, hasMoreOlder, transcriptViewMode, taskList, liveEndedIds]);
 
   // One split, read by both the transcript and the send index. See the
   // `sections` prop on ChatMessageArea for why it is not computed there.
@@ -369,6 +385,8 @@ function ChatPageContent() {
   */
   const sessionSends = useSessionSends(true) ?? EMPTY_SENDS;
   const carried = useMemo(() => carriedSend(sections, sessionSends), [sections, sessionSends]);
+  // The composer's history walks the same list the send index draws.
+  const sendList = useMemo(() => buildEntries(sessionSends, sections), [sessionSends, sections]);
 
 
   // Scroll preservation while the window changes.
@@ -383,16 +401,9 @@ function ChatPageContent() {
   // is owned by the request itself (see requestPage), so a mid-request streaming
   // delta can no longer release it early.
   //
-  // The place to hold is noted again right here, while this is being rendered and the screen is
-  // still the old one. The note taken at the last scroll event can be a frame old: a page that arrives
-  // between a scroll and its event would otherwise move the reader back by what was scrolled since.
-  // Only reads the screen, so rendering this twice does no harm.
-  if (
-    prevOldestUuidRef.current !== null &&
-    (prevOldestUuidRef.current !== oldestLoadedUuid || prevGapKeyRef.current !== windowGapKey)
-  ) {
-    captureScrollAnchor();
-  }
+  // The place to hold is noted again right before such a change is written to the screen (`ReadBeforeCommit` in
+  // the markup below). The note taken at the last scroll event can be a frame old, and a page is drawn over several
+  // frames in which the reader goes on scrolling: a note taken while rendering would move them back by that much.
 
   useLayoutEffect(() => {
     const el = scrollContainerRef.current;
@@ -414,7 +425,8 @@ function ChatPageContent() {
     prevGapKeyRef.current = windowGapKey;
     // The screen is now as the reader sees it: note the place for the next change.
     captureScrollAnchor();
-  }, [messages, oldestLoadedUuid, windowGapKey, currentSessionId, restoreScrollAnchor, captureScrollAnchor, prevScrollTopRef, lastScrollHeightRef]);
+    if (topMoved || gapMoved) noteManualAnchor();
+  }, [messages, oldestLoadedUuid, windowGapKey, currentSessionId, restoreScrollAnchor, captureScrollAnchor, noteManualAnchor, prevScrollTopRef, lastScrollHeightRef]);
 
   const scrollToBottom = useCallback(() => {
     // The newest pages are always held, so the way down never waits for the backend: the
@@ -442,6 +454,12 @@ function ChatPageContent() {
   const oldestLoadedUuidRef = useRef<string | null>(null);
   oldestLoadedUuidRef.current = oldestLoadedUuid;
 
+  // The guard is let go once the screen says nothing is loading, which is when the page asked for is on it. Let go
+  // earlier, the window would be judged on the screen without the page and would ask for it again.
+  useLayoutEffect(() => {
+    if (loadingPage === null) isLoadingMoreRef.current = false;
+  }, [loadingPage]);
+
   /**
    * Make one request for a page, or null when another is in flight (one at a time, whichever side
    * of the transcript it is for) or there is nothing to ask. The loading guard is closed by the
@@ -458,9 +476,10 @@ function ChatPageContent() {
     setLoadingPage(kind);
     // The screen as the reader has it, so that the page can be added without moving it.
     captureScrollAnchor();
+    // The page is drawn a piece at a time after it has arrived (see `startTransition` in useChatStream), so "no
+    // longer loading" is said the same way: it is written to the screen with the page, not ahead of it.
     return request(currentSessionId).finally(() => {
-      isLoadingMoreRef.current = false;
-      setLoadingPage(null);
+      startTransition(() => setLoadingPage(null));
     });
   }, [currentSessionId, captureScrollAnchor]);
 
@@ -525,7 +544,8 @@ function ChatPageContent() {
     const view = el.getBoundingClientRect();
     // One screen more on each side: the gap, when there is one, is then always at least a screen away
     // from what the reader sees, however fast they scroll, and the page that is shown is never the last.
-    const reach = el.clientHeight;
+    // In the unit the rectangles are in, which is not the layout's under the UI zoom (see zoomRects).
+    const reach = rectMetrics().fromLayout(el.clientHeight);
     // What is on the screen is the merged messages, and some of those were made out of others (a restored
     // queued message, say) and carry a uuid that none of the held entries has. Those say nothing about
     // where the reader is in what is held, so they are passed over.
@@ -640,6 +660,7 @@ function ChatPageContent() {
     {/* While the preview pane is a column, the chat is narrowed to what is left of the window. The
         transform makes the chat the frame its fixed header is placed in, so the header narrows with it. */}
     <div
+      data-app-frame
       className="flex flex-col w-full h-full bg-surface-base text-text-primary fixed start-0 top-0"
       style={
         paneColumn
@@ -697,6 +718,7 @@ function ChatPageContent() {
         reserved: every block there carries its own side padding.
       */}
       <SendIndex sections={sections} sessionSends={sessionSends} side={railAtStart ? 'start' : 'end'} />
+      <ReadBeforeCommit when={`${oldestLoadedUuid}|${windowGapKey}`} read={captureScrollAnchor} />
       <div
         ref={scrollContainerRef}
         data-chat-scroll
@@ -727,25 +749,20 @@ function ChatPageContent() {
             findInChat={findInChat}
           />
         ) : (
+          <PendingPlanContext.Provider value={answerCard && pendingPlan ? { pending: pendingPlan, onApprove: approvePlan, onDeny: denyPlan } : null}>
+          <PendingQuestionContext.Provider value={answerCard && pendingUserAnswer ? { toolUse: pendingUserAnswer.toolUse, controlRequestId: pendingUserAnswer.controlRequestId, onDismiss: () => dismiss(pendingUserAnswer.toolUse.id) } : null}>
           <TranscriptArea
             isStreaming={isStreaming && !isAwaitingUser}
             awaitingInput={cardWaiting || answerCard}
-            awaitingInputLine={answerCard ? (pendingUserAnswer ? 'after' : 'none') : 'before'}
+            awaitingInputLine={answerCard ? 'none' : 'before'}
             trailing={
-              answerCard && pendingUserAnswer ? (
-                <AskUserQuestionInputPanel
-                  toolUse={pendingUserAnswer.toolUse}
-                  controlRequestId={pendingUserAnswer.controlRequestId}
-                  onDismiss={() => dismiss(pendingUserAnswer.toolUse.id)}
-                />
-              ) : answerCard && pendingPlan ? (
-                <AcceptPlanPanel pending={pendingPlan} onApprove={approvePlan} onDeny={denyPlan} />
-              ) : cardWaiting && pendingPermission ? (
+              cardWaiting && pendingPermission ? (
                 <PermissionBanner
                   permission={pendingPermission}
                   onApprove={() => answerAfterHeld(() => approvePermission(pendingPermission.controlRequestId))}
                   onApproveForSession={() => answerAfterHeld(() => approveForSession(pendingPermission.controlRequestId))}
                   onApproveAlways={() => answerAfterHeld(() => approveAlways(pendingPermission.controlRequestId))}
+                  onApproveAcceptEdits={() => answerAfterHeld(() => approveAcceptEdits(pendingPermission.controlRequestId))}
                   onDeny={(reason) => answerAfterHeld(() => denyPermission(pendingPermission.controlRequestId, reason), true)}
                   onOpenDiffOverlay={setDiffOverlayToolUseId}
                 />
@@ -763,6 +780,8 @@ function ChatPageContent() {
             isLoadingGap={isLoadingGap}
             findInChat={findInChat}
           />
+          </PendingQuestionContext.Provider>
+          </PendingPlanContext.Provider>
         )}
 
         {/* Input Area */}
@@ -780,6 +799,7 @@ function ChatPageContent() {
             strip, stretched across the container, ends up centred instead of
             sitting a rail's width off to the start side. No `w-full`: a fixed
             width would hold the strip at the padded width and ignore the margin. */}
+        <SendListContext.Provider value={sendList}>
         <div
           id={CHAT_FOOTER_ID}
           className="sticky start-0 bottom-0 z-10 flex flex-col max-h-full"
@@ -798,7 +818,15 @@ function ChatPageContent() {
               </button>
           )}
           {composerReplaced && <ListeningNotice />}
-          {answerCard ? (
+          {currentSessionId && heldElsewhere ? (
+              /* Another backend runs this session's CLI: whatever card is up (a question, a permission), what is typed
+                 here would have to cross to that backend, and when it cannot be reached nothing crosses. The bar offers
+                 taking the session over, ahead of every card, so that no state leaves the person without it. A question
+                 card is in the conversation above and stays answerable there (the answer is handed to that backend). */
+              <HeldElsewhereInputSlot sessionId={currentSessionId}>
+                <ChatInput />
+              </HeldElsewhereInputSlot>
+          ) : answerCard ? (
               /* The card is part of the conversation above, after the last message, and the composer stays (#673). */
               <div>
                 <ChatInput
@@ -851,6 +879,7 @@ function ChatPageContent() {
                     onApprove={() => approvePermission(pendingPermission.controlRequestId)}
                     onApproveForSession={() => approveForSession(pendingPermission.controlRequestId)}
                     onApproveAlways={() => approveAlways(pendingPermission.controlRequestId)}
+                    onApproveAcceptEdits={() => approveAcceptEdits(pendingPermission.controlRequestId)}
                     onDeny={(reason) => denyPermission(pendingPermission.controlRequestId, reason)}
                     onOpenDiffOverlay={setDiffOverlayToolUseId}
                 />
@@ -879,6 +908,7 @@ function ChatPageContent() {
               </div>
           )}
         </div>
+        </SendListContext.Provider>
       </div>
 
       <BackgroundTasksPanel />

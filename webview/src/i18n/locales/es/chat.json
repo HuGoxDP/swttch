@@ -145,6 +145,21 @@
       "steerMessage": "Ajustar la ejecución actual...",
       "followUp": "{{send}} para enviar, {{queue}} para añadir a la cola"
     },
+    "history": {
+      "guard": "Pulsa ↑ otra vez para ver el historial",
+      "guardKeepsDraft": "Pulsa ↑ otra vez para ver el historial (tu borrador se conserva)",
+      "position": "Historial {{index}}/{{total}}",
+      "modified": "Editado",
+      "restoreDraft": "<kbd>↓</kbd> para restaurar tu borrador",
+      "edits": "Cambios",
+      "modal": {
+        "title": "Historial",
+        "recall": "Cargar en el campo",
+        "revert": "Descartar cambios",
+        "unavailable": "No se pudo leer este mensaje.",
+        "empty": "(vacío)"
+      }
+    },
     "renameSuggestion": {
       "hint": "(Tab para completar)"
     },
@@ -290,6 +305,8 @@
     "card": {
       "title": "Claude propuso un plan",
       "openPlan": "Abrir plan",
+      "collapsePlan": "Contraer",
+      "expandPlan": "Expandir",
       "revisePlaceholder": "¿Qué debería cambiar? (opcional)",
       "back": "Atrás",
       "reviseSubmit": "Revisar",
@@ -466,9 +483,12 @@
         "bash": "Permitir todos los comandos de Bash en esta sesión",
         "read": "Permitir todas las lecturas en esta sesión",
         "mcp": "Permitir todo {{scope}} en esta sesión",
-        "default": "Permitir todo {{tool}} en esta sesión"
+        "default": "Permitir todo {{tool}} en esta sesión",
+        "claudeFolder": "Permitir ediciones en la carpeta .claude de este proyecto en esta sesión",
+        "claudeUserFolder": "Permitir ediciones en la carpeta ~/.claude en esta sesión"
       },
       "sessionAllowHint": "No vuelve a preguntar hasta que termine esta sesión",
+      "sessionAllowEditHint": "Mantiene el modo actual. No vuelve a preguntar por ediciones hasta que termine esta sesión",
       "sessionAllowEnableHint": "Muestra primero una advertencia",
       "moreAllowOptions": "Más opciones de permiso",
       "scope": {
@@ -499,6 +519,8 @@
     "allowTool": "¿Permitir {{tool}}?",
     "sessionLabel": {
       "edit": "Sí, permitir todas las ediciones en esta sesión",
+      "claudeFolder": "Sí, permitir ediciones en la carpeta .claude de este proyecto en esta sesión",
+      "claudeUserFolder": "Sí, permitir ediciones en la carpeta ~/.claude en esta sesión",
       "bash": "Sí, permitir todos los comandos en esta sesión",
       "delete": "Sí, permitir todas las eliminaciones en esta sesión",
       "read": "Sí, permitir todas las lecturas en esta sesión",
@@ -1369,7 +1391,32 @@
     "codeBlock": "bloque de código"
   },
   "answerNotDelivered": {
-    "otherBackend": "Esta sesión se está ejecutando en otra ventana, así que la pregunta debe responderse allí. Tu respuesta no se envió.",
+    "otherBackend": "Esta sesión la ejecuta otro backend, así que la pregunta debe responderse allí. Tu respuesta no se envió.",
     "notRunning": "Claude no se está ejecutando en esta sesión, así que tu respuesta no se envió. Envía un mensaje para iniciarlo de nuevo."
+  },
+  "takeOver": {
+    "message": "Otro backend está ejecutando esta sesión.",
+    "button": "Tomar el control",
+    "waiting": "Esperando a que termine el turno…",
+    "cancelWait": "Dejar de esperar",
+    "failed": "No se pudo tomar el control de esta sesión.",
+    "dialogTitle": "¿Tomar el control de esta sesión?",
+    "dialogWhy": "Hay un backend por cada ventana de proyecto del IDE y uno por cada Swttch abierto en un navegador. Esta sesión se inició desde otro, así que ese backend tiene su proceso de Claude.",
+    "dialogIdle": "Otro backend tiene esta sesión. Si tomas el control, ese backend ya no podrá enviar mensajes en ella.",
+    "dialogRunning": "Otro backend está trabajando en esta sesión. Si tomas el control ahora, se interrumpirá el trabajo en curso.",
+    "dialogAwaiting": "Otro backend está esperando la respuesta a una solicitud de permiso o a una pregunta. Tomar el control de la sesión cancela esa solicitud.",
+    "dialogDetail": "Carpeta de trabajo: {{folder}}\nProceso del backend: {{pid}}",
+    "dialogCancel": "Cancelar",
+    "dialogConfirm": "Tomar el control",
+    "dialogAfterTurn": "Tomar el control al terminar",
+    "dialogNow": "Interrumpir y tomar el control",
+    "dialogLoading": "Comprobando qué está haciendo el otro backend…"
+  },
+  "messageNotDelivered": {
+    "heldElsewhere": "Esta sesión la ejecuta otro backend y no aceptó tu mensaje. Envíalo de nuevo o toma el control de la sesión."
+  },
+  "transcriptMenu": {
+    "copy": "Copiar",
+    "downloadLog": "Descargar el registro frontal del plugin"
   }
 }

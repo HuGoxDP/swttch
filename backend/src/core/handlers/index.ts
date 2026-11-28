@@ -84,6 +84,7 @@ import { getDefaultBrowserHandler } from './defaultBrowser';
 import { getFaviconHandler, getPageUrlHandler } from './pageUrl';
 import { saveImageHandler } from './saveImage';
 import { saveSentFileHandler } from './saveSentFile';
+import { saveFrontendLogHandler } from './saveFrontendLog';
 import { saveSentFilesHandler } from './saveSentFiles';
 import { openDiffHandler } from './openDiff';
 import { openDiffTabHandler } from './openDiffTab';
@@ -96,6 +97,7 @@ import { createSessionHandler } from './createSession';
 import { newTabHandler } from './newTab';
 import { openTabHandler } from './openTab';
 import { setTabNameHandler } from './setTabName';
+import { getPrimarySelectionHandler } from './getPrimarySelection';
 import { setPrimarySelectionHandler } from './setPrimarySelection';
 import { getClipboardHandler } from './getClipboard';
 import { setClipboardHandler } from './setClipboard';
@@ -205,6 +207,7 @@ import {
 } from './prompts';
 import { getSessionAssetsHandler } from './getSessionAssets';
 import { getSessionSendsHandler } from './getSessionSends';
+import { getComposerDraftHandler, saveComposerDraftHandler } from './composerDraft';
 import { getSessionTailHandler } from './getSessionTail';
 import { getSessionParentTitleHandler } from './getSessionParentTitle';
 import { getDesktopSessionHandler } from './getDesktopSession';
@@ -227,6 +230,7 @@ import {
   reportSessionActivityHandler,
   reportPanelVisibilityHandler,
 } from './sessionActivity';
+import { getSessionHolderHandler, takeOverSessionHandler, cancelTakeOverSessionHandler } from './takeOverSession';
 import { getMcpServerToolsHandler } from './getMcpServerToolsHandler';
 import {
   reconnectMcpServerHandler,
@@ -446,6 +450,10 @@ export async function handleMessage(
     case MessageType.SAVE_IMAGE:
       await saveImageHandler(connectionId, message, connections, bridge);
       break;
+    case MessageType.SAVE_FRONTEND_LOG:
+      await saveFrontendLogHandler(connectionId, message, connections, bridge);
+      break;
+
     case MessageType.SAVE_SENT_FILE:
       await saveSentFileHandler(connectionId, message, connections, bridge);
       break;
@@ -499,6 +507,9 @@ export async function handleMessage(
       break;
     case MessageType.SET_PRIMARY_SELECTION:
       await setPrimarySelectionHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.GET_PRIMARY_SELECTION:
+      await getPrimarySelectionHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.GET_CLIPBOARD:
       await getClipboardHandler(connectionId, message, connections, bridge);
@@ -869,6 +880,12 @@ export async function handleMessage(
     case MessageType.GET_SESSION_SENDS:
       await getSessionSendsHandler(connectionId, message, connections, bridge);
       break;
+    case MessageType.GET_COMPOSER_DRAFT:
+      await getComposerDraftHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.SAVE_COMPOSER_DRAFT:
+      await saveComposerDraftHandler(connectionId, message, connections, bridge);
+      break;
     case MessageType.GET_SESSION_TAIL:
       await getSessionTailHandler(connectionId, message, connections, bridge);
       break;
@@ -898,6 +915,15 @@ export async function handleMessage(
       break;
     case MessageType.GET_SESSION_ACTIVITY:
       getSessionActivityHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.GET_SESSION_HOLDER:
+      await getSessionHolderHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.TAKE_OVER_SESSION:
+      await takeOverSessionHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.CANCEL_TAKE_OVER_SESSION:
+      cancelTakeOverSessionHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.MARK_SESSION_READ:
       markSessionReadHandler(connectionId, message, connections, bridge);

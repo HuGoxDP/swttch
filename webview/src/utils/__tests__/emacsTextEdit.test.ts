@@ -465,18 +465,14 @@ describe('applyEmacsTextKey in a contentEditable', () => {
     expect(root.textContent).toBe('first line');
   });
 
-  it('y inserts a multi-line kill with insertLineBreak, never a newline inside insertText', () => {
+  it('y inserts a multi-line kill in one command, never a newline inside insertText', () => {
     editable('xy', 1);
     killRing.recordKill({}, 'a\nb', 0, 'a\nb', '');
     stubExecCommand(true, root);
 
     applyEmacsTextKey(root, EmacsTextKey.Y, false);
 
-    expect(execCalls.map((c) => [c.command, c.value])).toEqual([
-      ['insertText', 'a'],
-      ['insertLineBreak', undefined],
-      ['insertText', 'b'],
-    ]);
+    expect(execCalls.map((c) => [c.command, c.value])).toEqual([['insertHTML', 'a\nb']]);
     expect(execCalls[0]?.selection).toEqual({ start: 1, end: 1 });
   });
 
@@ -486,10 +482,7 @@ describe('applyEmacsTextKey in a contentEditable', () => {
 
     applyEmacsTextKey(root, EmacsTextKey.O, false);
 
-    expect(execCalls.map((c) => [c.command, c.value])).toEqual([
-      ['insertText', ''],
-      ['insertLineBreak', undefined],
-    ]);
+    expect(execCalls.map((c) => [c.command, c.value])).toEqual([['insertHTML', '\n']]);
     expect(getSelectionRange(root)).toEqual({ start: 1, end: 1 });
   });
 
@@ -527,6 +520,33 @@ describe('applyEmacsTextKey in a contentEditable', () => {
     expect(getClientRects).toHaveBeenCalled();
     expect(root.scrollTop).toBe(110);
     expect(execCalls).toEqual([]);
+  });
+
+  it('l centres by layout pixels when the page is zoomed (#747)', () => {
+    editable('hello', 2);
+    root.style.overflowY = 'auto';
+    layout(root, { clientHeight: 200, scrollHeight: 1000 });
+    // The scroller and the caret of the case above, as rectangles report them at 200%.
+    root.getBoundingClientRect = () => ({ top: 200, bottom: 600, left: 0, right: 400, width: 400, height: 400, x: 0, y: 200, toJSON: () => ({}) });
+    const caretRect = { top: 600, bottom: 640, left: 0, right: 2, width: 2, height: 40, x: 0, y: 600, toJSON: () => ({}) };
+    const originalRects = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+    Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, writable: true, value: () => [caretRect] });
+    document.documentElement.style.zoom = '2';
+    document.documentElement.setAttribute('data-zoom-rects', 'scaled');
+    stubExecCommand(true, root);
+
+    try {
+      applyEmacsTextKey(root, EmacsTextKey.L, false);
+      expect(root.scrollTop).toBe(110);
+    } finally {
+      document.documentElement.style.zoom = '';
+      document.documentElement.removeAttribute('data-zoom-rects');
+      if (originalRects) {
+        Object.defineProperty(Range.prototype, 'getClientRects', originalRects);
+      } else {
+        delete (Range.prototype as { getClientRects?: Range['getClientRects'] }).getClientRects;
+      }
+    }
   });
 
   it.each(EDIT_KEYS)('Shift+Ctrl+%s does nothing', (key) => {

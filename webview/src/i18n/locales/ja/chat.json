@@ -145,6 +145,21 @@
       "steerMessage": "現在の作業を調整します...",
       "followUp": "{{send}} で送信、{{queue}} でキューに追加して後で送信"
     },
+    "history": {
+      "guard": "もう一度↑で履歴を表示",
+      "guardKeepsDraft": "もう一度↑で履歴を表示（下書きは保持されます）",
+      "position": "履歴 {{index}}/{{total}}",
+      "modified": "編集済み",
+      "restoreDraft": "<kbd>↓</kbd>で下書きを復元",
+      "edits": "編集履歴",
+      "modal": {
+        "title": "履歴",
+        "recall": "入力欄に読み込む",
+        "revert": "編集を破棄",
+        "unavailable": "メッセージを読み込めませんでした。",
+        "empty": "(空)"
+      }
+    },
     "renameSuggestion": {
       "hint": "(Tabで補完)"
     },
@@ -290,6 +305,8 @@
     "card": {
       "title": "Claude が計画を提案しました",
       "openPlan": "計画を開く",
+      "collapsePlan": "折りたたむ",
+      "expandPlan": "展開",
       "revisePlaceholder": "何を変更しますか？（任意）",
       "back": "戻る",
       "reviseSubmit": "修正",
@@ -465,9 +482,12 @@
         "bash": "このセッション中はすべてのBashコマンドを許可する",
         "read": "このセッション中はすべての読み込みを許可する",
         "mcp": "このセッション中はすべての{{scope}}を許可する",
-        "default": "このセッション中はすべての{{tool}}を許可する"
+        "default": "このセッション中はすべての{{tool}}を許可する",
+        "claudeFolder": "このセッション中はこのプロジェクトの .claude フォルダーの編集を許可する",
+        "claudeUserFolder": "このセッション中は ~/.claude フォルダーの編集を許可する"
       },
       "sessionAllowHint": "このセッションが終わるまで確認しません",
+      "sessionAllowEditHint": "現在のモードは変わりません。このセッションが終わるまで編集を確認しません",
       "sessionAllowEnableHint": "先に警告を表示します",
       "moreAllowOptions": "その他の許可オプション",
       "scope": {
@@ -498,6 +518,8 @@
     "allowTool": "{{tool}} を許可しますか?",
     "sessionLabel": {
       "edit": "はい、このセッション中はすべての編集を許可する",
+      "claudeFolder": "はい、このセッション中はこのプロジェクトの .claude フォルダーの編集を許可する",
+      "claudeUserFolder": "はい、このセッション中は ~/.claude フォルダーの編集を許可する",
       "bash": "はい、このセッション中はすべてのコマンドを許可する",
       "delete": "はい、このセッション中はすべての削除を許可する",
       "read": "はい、このセッション中はすべての読み込みを許可する",
@@ -1340,7 +1362,32 @@
     "codeBlock": "コードブロック"
   },
   "answerNotDelivered": {
-    "otherBackend": "このセッションは別のウィンドウで実行中のため、質問にはそちらで回答する必要があります。回答は送信されませんでした。",
+    "otherBackend": "このセッションは別のバックエンドが実行中のため、質問にはそちらで回答する必要があります。回答は送信されませんでした。",
     "notRunning": "このセッションでは Claude が実行されていないため、回答は送信されませんでした。メッセージを送信して再開してください。"
+  },
+  "takeOver": {
+    "message": "別のバックエンドがこのセッションを実行しています。",
+    "button": "引き継ぐ",
+    "waiting": "ターンの終了を待っています…",
+    "cancelWait": "待つのをやめる",
+    "failed": "このセッションを引き継げませんでした。",
+    "dialogTitle": "このセッションを引き継ぎますか？",
+    "dialogWhy": "バックエンドは、IDEのプロジェクトウィンドウごとに1つ、ブラウザで開いたSwttchごとに1つ、別々に動きます。このセッションは別のバックエンドで開始されたため、そのバックエンドがClaudeのプロセスを保持しています。",
+    "dialogIdle": "別のバックエンドがこのセッションを保持しています。引き継ぐと、そのバックエンドからはこのセッションにメッセージを送れなくなります。",
+    "dialogRunning": "別のバックエンドでこのセッションの作業が進行中です。今引き継ぐと、進行中の作業が中断されます。",
+    "dialogAwaiting": "別のバックエンドが、権限の許可または質問への回答を待っています。引き継ぐと、そのリクエストはキャンセルされます。",
+    "dialogDetail": "作業フォルダー: {{folder}}\nバックエンドのプロセス: {{pid}}",
+    "dialogCancel": "キャンセル",
+    "dialogConfirm": "引き継ぐ",
+    "dialogAfterTurn": "終了したら引き継ぐ",
+    "dialogNow": "中断して引き継ぐ",
+    "dialogLoading": "別のバックエンドの状況を確認しています…"
+  },
+  "messageNotDelivered": {
+    "heldElsewhere": "このセッションは別のバックエンドが実行中で、そのバックエンドがメッセージを受け取りませんでした。もう一度送るか、このセッションを引き継いでください。"
+  },
+  "transcriptMenu": {
+    "copy": "コピー",
+    "downloadLog": "プラグインのフロントログをダウンロード"
   }
 }

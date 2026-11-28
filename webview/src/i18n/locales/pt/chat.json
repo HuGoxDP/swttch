@@ -145,6 +145,21 @@
       "steerMessage": "Ajustar a execução atual...",
       "followUp": "{{send}} para enviar, {{queue}} para adicionar à fila"
     },
+    "history": {
+      "guard": "Pressione ↑ novamente para ver o histórico",
+      "guardKeepsDraft": "Pressione ↑ novamente para ver o histórico (seu rascunho é mantido)",
+      "position": "Histórico {{index}}/{{total}}",
+      "modified": "Editado",
+      "restoreDraft": "<kbd>↓</kbd> para restaurar seu rascunho",
+      "edits": "Alterações",
+      "modal": {
+        "title": "Histórico",
+        "recall": "Carregar no campo",
+        "revert": "Descartar alteração",
+        "unavailable": "Não foi possível ler esta mensagem.",
+        "empty": "(vazio)"
+      }
+    },
     "renameSuggestion": {
       "hint": "(Tab para completar)"
     },
@@ -290,6 +305,8 @@
     "card": {
       "title": "O Claude propôs um plano",
       "openPlan": "Abrir plano",
+      "collapsePlan": "Recolher",
+      "expandPlan": "Expandir",
       "revisePlaceholder": "O que deve mudar? (opcional)",
       "back": "Voltar",
       "reviseSubmit": "Revisar",
@@ -466,9 +483,12 @@
         "bash": "Permitir todos os comandos do Bash nesta sessão",
         "read": "Permitir todas as leituras nesta sessão",
         "mcp": "Permitir todo(a) {{scope}} nesta sessão",
-        "default": "Permitir todo(a) {{tool}} nesta sessão"
+        "default": "Permitir todo(a) {{tool}} nesta sessão",
+        "claudeFolder": "Permitir edições na pasta .claude deste projeto nesta sessão",
+        "claudeUserFolder": "Permitir edições na pasta ~/.claude nesta sessão"
       },
       "sessionAllowHint": "Não pergunta novamente até o fim desta sessão",
+      "sessionAllowEditHint": "Mantém o modo atual. Não pergunta sobre edições novamente até o fim desta sessão",
       "sessionAllowEnableHint": "Mostra um aviso primeiro",
       "moreAllowOptions": "Mais opções de permissão",
       "scope": {
@@ -499,6 +519,8 @@
     "allowTool": "Permitir {{tool}}?",
     "sessionLabel": {
       "edit": "Sim, permitir todas as edições nesta sessão",
+      "claudeFolder": "Sim, permitir edições na pasta .claude deste projeto nesta sessão",
+      "claudeUserFolder": "Sim, permitir edições na pasta ~/.claude nesta sessão",
       "bash": "Sim, permitir todos os comandos nesta sessão",
       "delete": "Sim, permitir todas as exclusões nesta sessão",
       "read": "Sim, permitir todas as leituras nesta sessão",
@@ -1368,7 +1390,32 @@
     "codeBlock": "bloco de código"
   },
   "answerNotDelivered": {
-    "otherBackend": "Esta sessão está em execução em outra janela, então a pergunta precisa ser respondida lá. Sua resposta não foi enviada.",
+    "otherBackend": "Esta sessão é executada por outro backend, então a pergunta precisa ser respondida lá. Sua resposta não foi enviada.",
     "notRunning": "O Claude não está em execução nesta sessão, então sua resposta não foi enviada. Envie uma mensagem para iniciá-lo novamente."
+  },
+  "takeOver": {
+    "message": "Outro backend está executando esta sessão.",
+    "button": "Assumir",
+    "waiting": "Aguardando o fim do turno…",
+    "cancelWait": "Parar de aguardar",
+    "failed": "Não foi possível assumir esta sessão.",
+    "dialogTitle": "Assumir esta sessão?",
+    "dialogWhy": "Há um backend por janela de projeto do IDE e um por Swttch aberto em um navegador. Esta sessão foi iniciada em outro, então esse backend mantém o processo do Claude.",
+    "dialogIdle": "Outro backend mantém esta sessão. Se você assumir, esse backend não poderá mais enviar mensagens nela.",
+    "dialogRunning": "Outro backend está trabalhando nesta sessão. Assumir agora interrompe o trabalho em andamento.",
+    "dialogAwaiting": "Outro backend está aguardando a resposta a um pedido de permissão ou a uma pergunta. Assumir a sessão cancela esse pedido.",
+    "dialogDetail": "Pasta de trabalho: {{folder}}\nProcesso do backend: {{pid}}",
+    "dialogCancel": "Cancelar",
+    "dialogConfirm": "Assumir",
+    "dialogAfterTurn": "Assumir ao terminar",
+    "dialogNow": "Interromper e assumir",
+    "dialogLoading": "Verificando o que o outro backend está fazendo…"
+  },
+  "messageNotDelivered": {
+    "heldElsewhere": "Esta sessão é executada por outro backend, que não aceitou a sua mensagem. Envie novamente ou assuma a sessão."
+  },
+  "transcriptMenu": {
+    "copy": "Copiar",
+    "downloadLog": "Baixar o log de front-end do plugin"
   }
 }
