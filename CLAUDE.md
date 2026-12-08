@@ -41,6 +41,8 @@ JetBrains IDE용 Claude Code GUI 플러그인. Cursor의 Claude Code 확장과 �
 - [CLI를 띄울 때 미문서화 환경변수 `CLAUDE_CODE_ENTRYPOINT`에 우리 이름(`swttch-jetbrains`, `swttch-standalone`)을 주고, 이미 쌓인 세션 기록의 `sdk-cli`를 같은 이름으로 바꾼다](./docs/principle-exceptions/647-entrypoint-for-desktop-import.md) — 위 2번 위반. 데스크탑의 "Claude Code CLI 세션 가져오기"가 `sdk-cli` 세션을 제외해서 플러그인 세션이 Code 탭에 오르지 못한다. 사용자가 셸이나 `settings.json`의 `env`에서 정한 값이 항상 이기고, 옛 기록은 설정 화면의 버튼을 눌렀을 때만, 실행 중이 아닌 세션만 바꾼다. 변수가 사라지면 가져오기만 안 될 뿐 다른 기능은 망가지지 않는다 ([#647](https://github.com/Swttch/swttch/issues/647))
 - [답변을 소리로 읽을 때 미문서화 음성 합성 엔드포인트(`/api/ws/text_to_speech/text_stream`)를 확장킷으로 부른다](./docs/principle-exceptions/608-read-aloud-speech-endpoint.md) — 위 2번 위반. 터미널의 `claude`에는 소리로 읽기가 없어 맞출 CLI 명령이 없고, 데스크탑의 같은 버튼을 따라 하는 기능이다. 토큰은 확장킷 프로세스 안에서만 쓰이고 플러그인은 소리만 받는다. 서버가 거절하면 버튼이 오류 문구를 띄울 뿐 다른 기능은 그대로다 ([#608](https://github.com/Swttch/swttch/issues/608))
 - [아직 읽히지 않은 메시지의 「취소」에 미문서화 `control_request{subtype:"cancel_async_message", message_uuid}`를 쓴다](./docs/principle-exceptions/697-cancel-async-message.md) — 위 2번 위반. 이미 CLI의 대기열에 있는 메시지를 뺄 공식 방법이 없어 폴백이 없다(CLI가 모르면 취소 아이콘만 거둔다). 차세대 트랜스크립트 보기에서만 그린다 (파일명의 번호 697은 PR 번호 가정)
+- [MCP 서버의 입력 요청에 미문서화 `control_request{subtype:"elicitation"}`로 답한다](./docs/principle-exceptions/810-mcp-elicitation.md) — 위 2번 위반. 답하지 않으면 턴이 영원히 끝나지 않고, 사용자에게 물어 답할 공식 방법이 없다 ([#810](https://github.com/Swttch/swttch/issues/810))
+- [프로젝트별 계정의 로그인 저장 위치를 미문서화 환경변수 `CLAUDE_SECURESTORAGE_CONFIG_DIR`로 나눈다](./docs/principle-exceptions/766-securestorage-dir-for-project-accounts.md) — 위 2번 위반. 설정과 대화를 나누지 않고 로그인만 나누는 공식 방법이 없다. 계정 목록을 둔 프로젝트에만 준다 ([#766](https://github.com/Swttch/swttch/issues/766))
 
 ## 아키텍처
 
@@ -152,6 +154,41 @@ Claude Code CLI가 생성하는 원본 자료구조(JSONL 엔트리, 세션 메�
 ## 엔티티 시스템
 
 백엔드가 우리 기능의 데이터(프롬프트, 프로젝트 등)를 저장하는 유사 ORM이다. 파일 형식(JSONL), 테이블 이름 규칙, `projectId`, 마이그레이션, 결정의 이유는 [backend/src/core/entities/CLAUDE.md](./backend/src/core/entities/CLAUDE.md)에서 시작해 `docs/`로 들어간다. 엔티티를 추가하거나 옛 데이터를 옮기기 전에 먼저 읽는다.
+
+## '임시값' 을 운영하는 설정항목
+
+어떤 설정 항목에 대하여, 전역설정과 로컬설정 둘 다 허용한다고 할 때, 별도의 정책을 따로 적용하지 않는다면 기본적으로 "'임시값' 을 운영하는 항목" 으로 취급하며, 그 적용하는 방식은 다음과 같다.
+
+### 1) 설정페이지 설정값은, '기본값' 을 설정하는 것임.
+
+- '기본값'이란, 새 세션을 열때 적용하는 값이다.
+
+### 2) 현재 화면의 값 변경은 '임시값' 을 변경하는 것임.
+
+- '현재 화면' 이란, url 을 기준으로 적용됨.
+- 새로고침, 백엔드 재시작시에도 같은 주소에 대해 변경 유지함.
+- 그건 기본값을 변경하는게 아니기 때문에 해당 항목의 '설정' 값으로는 저장되지 않음.
+
+### 3) '기본값'을 변경시
+
+- '현재 페이지' 만큼은 '임시값' 이 적용되어있어도 변경된 기본값으로 변경되어야 함. 이는 현재 페이지의 임시값을 지움으로서 자동으로 기본값이 적용되도록 하는 방법으로 달성되어야 함.
+
+### 임시값 2번 유형: 세션 상태를 존중하는 항목
+
+위 1~3은 "새 화면이든 쓰던 화면이든 기본값을 바꾸면 현재 화면이 따라간다"는 유형(1번 유형)이다. 모든 항목이 그렇지는 않다.
+
+**모델, 노력(effort), 권한 모드**는 2번 유형이다.
+
+- 이미 시작된 세션은 **세션의 상태**(그 세션이 쓰던 모델, 노력, 권한 모드)를 존중한다.
+- 기본값을 바꿔도 시작된 세션의 값은 그대로 유지한다. 현재 페이지의 임시값도 지우지 않는다.
+- 바뀐 기본값은 **새 세션을 시작할 때** 적용되면 충분하다.
+- 위 3)은 이 유형에 적용하지 않는다.
+
+한 항목이 어느 유형인지 정해지지 않았으면 1번 유형으로 본다.
+
+### 한쪽만 운영하는 항목
+
+어떤 설정항목이 전역/로컬 모두 운영하지 않고 '전역' 만 운영하거나 한쪽만 운영하는 경우는, 임시값을 운영할지 별도로 고려하여 정할 수 있다.
 
 ## 일관된 작명 원칙 (Consistent Naming)
 

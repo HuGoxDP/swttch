@@ -88,7 +88,8 @@
         "unsupportedType": "Type de fichier non pris en charge : {{type}}",
         "tooLarge": "Fichier trop volumineux : {{size}} Mo (max {{max}} Mo)",
         "uploadFailed": "Impossible de joindre « {{name}} »",
-        "dropNotReadable": "Impossible de lire les fichiers déposés. Joignez-les plutôt via le menu +."
+        "dropNotReadable": "Impossible de lire les fichiers déposés. Joignez-les plutôt via le menu +.",
+        "imageNotReadable": "Impossible de lire l’image. Enregistrez-la dans un fichier et joignez-la avec le menu +."
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "Contexte {{used}} · La taille totale s'affiche après la prochaine réponse",
       "remaining": "{{percent}} % du contexte restant avant la compaction automatique.",
       "clickToCompact": "Cliquez pour compacter maintenant.",
+      "compactNow": "Compacter maintenant",
       "displayLabel": "Le badge affiche",
       "displayPercent": "Pourcentage",
       "displayTokens": "Jetons",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "Modes",
-      "toSwitch": "pour changer"
+      "toSwitch": "pour changer",
+      "default": "Par défaut"
     },
     "modelTag": {
       "switchModel": "Changer de modèle ({{hint}})",
+      "switchModelNoHint": "Changer de modèle",
       "setModelNotification": "Modèle défini sur {{model}}"
     },
     "placeholder": {
       "queueMessage": "Mettre un autre message en file d'attente...",
       "hint": "@ pour les fichiers, / pour les commandes, !! pour insérer des prompts, @@ pour interroger une autre session, {{send}} pour envoyer",
       "steerMessage": "Ajuster l’exécution en cours...",
-      "followUp": "{{send}} pour envoyer, {{queue}} pour mettre en file d’attente"
+      "followUp": "{{send}} pour envoyer, {{queue}} pour mettre en file d’attente",
+      "followUpWhenQueue": "{{send}} pour mettre en file d’attente, {{queue}} pour orienter l’exécution en cours",
+      "hintShort": "@ pour les fichiers, / pour les commandes, !! pour insérer des prompts, @@ pour interroger une autre session",
+      "queueKeyOnly": "{{key}} pour mettre en file d’attente",
+      "steerKeyOnly": "{{key}} pour orienter l’exécution en cours"
     },
     "history": {
       "guard": "Appuyez encore sur ↑ pour parcourir l’historique",
@@ -160,8 +168,9 @@
         "empty": "(vide)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tab pour valider)"
+    "inputSuggestion": {
+      "hint": "(Tab pour valider)",
+      "accept": "Accepter"
     },
     "queuedMessages": {
       "remove": "Retirer de la file d’attente",
@@ -224,6 +233,7 @@
       "thinking": "Raisonnement",
       "verbose": "Détaillé",
       "setDefault": "Définir {{mode}} par défaut",
+      "defaultBadge": "Par défaut",
       "defaultOffer": {
         "title": "Définir {{mode}} comme vue par défaut ?",
         "action": "Définir par défaut",
@@ -267,6 +277,33 @@
         "hoursAgo": "il y a {{count}} h",
         "minutesAgo": "il y a {{count}} min",
         "justNow": "à l'instant"
+      },
+      "projectAccount": {
+        "connected": "Ce projet utilise maintenant {{name}}",
+        "pin": "Ajouter à ce projet et utiliser",
+        "unpin": "Retirer de ce projet",
+        "dialog": {
+          "intro": "Connectez-vous une seule fois. Tous les projets contenant ce compte partagent la connexion ; la connexion globale reste inchangée.",
+          "start": "Se connecter",
+          "waiting": "En attente de votre connexion",
+          "mismatch": "Le navigateur s’est connecté avec {{signedIn}}, pas {{account}}. Changez de compte sur claude.ai puis réessayez.",
+          "failed": "Connexion impossible.",
+          "connectionLost": "La connexion a été perdue. Réessayez."
+        },
+        "sectionProject": "Ce projet",
+        "sectionOthers": "Autres comptes",
+        "badgeApiKey": "Clé API",
+        "needsLogin": "Connexion requise",
+        "legacy": "Le fonctionnement des comptes de projet a changé. Ajoutez de nouveau le compte à ce projet pour vous connecter.",
+        "apiKey": {
+          "name": "Nom",
+          "key": "Clé API",
+          "save": "Enregistrer",
+          "nameTaken": "Ce nom désigne déjà un compte d’abonnement. Choisissez-en un autre.",
+          "invalidKey": "Cela ne ressemble pas à une clé API Anthropic.",
+          "invalidName": "Ce nom ne peut pas être utilisé.",
+          "missing": "Clé absente"
+        }
       }
     },
     "sessionDropdown": {
@@ -460,6 +497,15 @@
     "loadingModels": "Chargement des modèles…",
     "setModelTo": "Modèle défini sur {{model}}"
   },
+  "elicitation": {
+    "title": "{{server}} a besoin de votre saisie",
+    "submit": "Envoyer",
+    "openLink": "Ouvrir le lien",
+    "decline": "Refuser",
+    "cancel": "Annuler",
+    "required": "Ce champ est obligatoire.",
+    "invalid": "Saisissez une valeur valide."
+  },
   "permissionBanner": {
     "card": {
       "question": "Autoriser Claude à {{action}} ?",
@@ -474,6 +520,9 @@
       "deny": "Refuser",
       "alwaysAllow": "Toujours autoriser",
       "alwaysAllowHint": "Ne plus demander pour cet outil",
+      "alwaysCovers": "« Toujours autoriser » s’applique à :",
+      "alwaysCoversSession": "« Toujours autoriser » reste valable pendant cette session et couvre :",
+      "everyUseOf": "chaque utilisation de {{tool}}",
       "allowOnce": "Autoriser une fois",
       "allowAndSwitchToAuto": "Autoriser et passer en mode Auto",
       "acceptEditsHint": "Passe cette session en mode « Accepter les modifications »",
@@ -486,6 +535,22 @@
         "default": "Autoriser tous les {{tool}} pour cette session",
         "claudeFolder": "Autoriser les modifications dans le dossier .claude de ce projet pour cette session",
         "claudeUserFolder": "Autoriser les modifications dans le dossier ~/.claude pour cette session"
+      },
+      "ruleScope": {
+        "all": "toutes les commandes {{tool}}",
+        "custom": "Personnalisé…",
+        "apply": "Appliquer",
+        "change": "Modifier ce qui est autorisé",
+        "customHint": "* représente n’importe quel texte. Exemple : {{example}}",
+        "confirmTitle": "Toujours autoriser toutes les commandes {{tool}} ?",
+        "confirmMessage": "Les commandes qui suppriment ou modifient des fichiers s’exécuteront aussi sans confirmation.\n\n{{scope}}. Vous pouvez supprimer la règle dans Paramètres > Autorisations.",
+        "confirmLabel": "Autoriser"
+      },
+      "keptAllow": {
+        "toolInProject": "Autoriser tous les {{tool}} pour ce projet",
+        "rulesInProject": "Autoriser {{rules}} pour ce projet",
+        "toolEverywhere": "Autoriser tous les {{tool}} pour tous les projets",
+        "rulesEverywhere": "Autoriser {{rules}} pour tous les projets"
       },
       "sessionAllowHint": "Ne redemande plus jusqu’à la fin de cette session",
       "sessionAllowEditHint": "Conserve le mode actuel. Ne redemande plus pour les modifications jusqu’à la fin de cette session",
@@ -503,6 +568,12 @@
     "yes": "Oui",
     "no": "Non",
     "enableSessionOption": "Activer",
+    "alwaysLabel": {
+      "toolInProject": "Oui, autoriser tous les {{tool}} pour ce projet",
+      "rulesInProject": "Oui, autoriser {{rules}} pour ce projet",
+      "toolEverywhere": "Oui, autoriser tous les {{tool}} pour tous les projets",
+      "rulesEverywhere": "Oui, autoriser {{rules}} pour tous les projets"
+    },
     "allowMcpTool": "Autoriser {{tool}} ?",
     "editWithFile": "Effectuer cette modification sur {{file}} ?",
     "editNoFile": "Effectuer cette modification ?",
@@ -562,6 +633,10 @@
         "claudeSettings": "paramètres Claude",
         "pluginSettings": "paramètres du plugin"
       }
+    },
+    "registeredKey": {
+      "title": "Le serveur a refusé la clé API du compte « {{name}} »",
+      "advice": "Vérifiez la clé et ajoutez-la de nouveau sous le même nom, ou changez de compte."
     }
   },
   "diffCard": {
@@ -1329,10 +1404,11 @@
       "fetched": "Récupéré",
       "searchedWeb": "A recherché sur le web",
       "stoppedTask": "Tâche arrêtée",
-      "ranAgent": "A exécuté l'agent",
+      "ranAgent": "Sous-agent exécuté",
       "ranWorkflow": "Workflow exécuté",
       "usedLabel": "Utilisé {{label}}",
-      "ranAgents": "A exécuté {{count}} agents",
+      "ranAgents": "A exécuté {{count}} sous-agents",
+      "runningAgents": "Exécution de {{count}} sous-agents en cours",
       "view_normal": "Passage à la vue normale effectué",
       "view_thinking": "Vue Réflexion activée",
       "view_verbose": "Passé à la vue détaillée",
@@ -1350,7 +1426,8 @@
     },
     "compact": {
       "title": "Session compactée",
-      "saved": "Session compactée · {{tokens}} jetons économisés",
+      "saved": "Session compactée · {{tokens}} tokens économisés",
+      "from": "Session compactée · à partir de {{tokens}} tokens",
       "notices": "Notifications Claude Code : {{count}}"
     },
     "userFooter": {
@@ -1360,6 +1437,28 @@
       "forkHint": "Démarre une nouvelle session à partir de ce point. Celle-ci reste telle quelle.",
       "rewindHint": "Remet les fichiers modifiés depuis ce message dans leur état d’alors. La conversation reste telle quelle.",
       "read": "Lu"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} sous-agents en cours",
+      "subagents_one": "{{count}} sous-agent en cours",
+      "subagents_other": "{{count}} sous-agents en cours",
+      "subagents_many": "{{count}} sous-agents en cours",
+      "shell": "{{count}} commandes en cours d’exécution en arrière-plan",
+      "shell_one": "{{count}} commande en cours d’exécution en arrière-plan",
+      "shell_other": "{{count}} commandes en cours d’exécution en arrière-plan",
+      "shell_many": "{{count}} commandes en cours d’exécution en arrière-plan",
+      "workflow": "{{count}} flux de travail en arrière-plan en cours d’exécution",
+      "workflow_one": "{{count}} flux de travail en arrière-plan en cours d’exécution",
+      "workflow_other": "{{count}} flux de travail en arrière-plan en cours d’exécution",
+      "workflow_many": "{{count}} flux de travail en arrière-plan en cours d’exécution",
+      "task": "{{count}} tâches en arrière-plan en cours d’exécution",
+      "task_one": "{{count}} tâche en arrière-plan en cours d’exécution",
+      "task_other": "{{count}} tâches en arrière-plan en cours d’exécution",
+      "task_many": "{{count}} tâches en arrière-plan en cours d’exécution",
+      "finished": "{{count}} tâches terminées",
+      "finished_one": "{{count}} tâche terminée",
+      "finished_other": "{{count}} tâches terminées",
+      "finished_many": "{{count}} tâches terminées"
     },
     "streaming": {
       "seconds": "{{seconds}} s",
@@ -1374,7 +1473,7 @@
         "fetching": "Récupération",
         "pageScript": "Exécution du script de la page",
         "command": "Exécution d’une commande",
-        "agent": "Exécution d’un agent"
+        "agent": "Sous-agent en cours d'exécution"
       }
     }
   },

@@ -241,6 +241,8 @@ class NodeProcessManager(
             toolUseId: String?,
             sessionId: String?,
             controlRequestId: String?,
+            /** False leaves "Allow all edits" out of the review: the CLI would ask again after it (#777). */
+            sessionAllowHolds: Boolean,
         )
         suspend fun applyDiff(filePath: String, newContent: String, toolUseId: String?): Boolean
         suspend fun rejectDiff(toolUseId: String?)
@@ -361,13 +363,22 @@ class NodeProcessManager(
         /**
          * Open the JCEF DevTools window for this panel's webview.
          *
+         * [panelId] and [viewId] name the view that asked, whose DevTools are the
+         * wanted ones.
+         *
          * Driven from the settings screen only; no key is bound to it. F12 used to
          * be, which made the chat swallow the IDE's own F12 shortcuts — Alt+F12 is
          * the Terminal tool window in WebStorm (issue #333).
          */
-        suspend fun openDevTools()
+        suspend fun openDevTools(panelId: String?, viewId: String?)
+
+        /** Whether [openDevTools] can be used without suspending the IDE's embedded browsers (#690). */
+        suspend fun getDevToolsAvailable(panelId: String?, viewId: String?): Boolean
+
+        /** Which view of its panel this handler serves; null for one that serves no single view. */
+        val viewId: String? get() = null
         suspend fun openUrl(url: String)
-        suspend fun pickFiles(mode: String, multiple: Boolean): List<String>
+        suspend fun pickFiles(mode: String, multiple: Boolean, systemDialogAvailable: Boolean): List<String>?
         /**
          * Ask where to put [contents] and write it there, answering with the path
          * written or null when the user cancelled.
@@ -717,8 +728,14 @@ class NodeProcessManager(
                         return
                     }
                 } else {
-                    // Not a PORT line — might be debug output before PORT
-                    logger.info("[Node.js pre-PORT] $line")
+                    // Not a PORT line. A boot that never reaches PORT is diagnosed from these,
+                    // so they are INFO, except what the backend marked as a debug line (#723).
+                    val debugText = prePortDebugText(line)
+                    if (debugText != null) {
+                        logger.debug("[Node.js pre-PORT] $debugText")
+                    } else {
+                        logger.info("[Node.js pre-PORT] $line")
+                    }
                     // A backend names what it is waiting on before it opens its port, so the
                     // placeholder can say so instead of sitting on "waiting for the backend".
                     LoadingPhase.fromBackendLine(line)?.let { onProgress?.invoke(it) }
@@ -1060,3 +1077,7 @@ class NodeProcessManager(
             exitCode == 0 && !disposed
     }
 }
+
+/** The text of a line the backend marked as a debug line before `PORT:`, or null for any other line. */
+internal fun prePortDebugText(line: String): String? =
+    if (line.startsWith("DEBUG:")) line.removePrefix("DEBUG:") else null

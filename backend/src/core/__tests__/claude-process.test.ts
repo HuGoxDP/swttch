@@ -228,14 +228,12 @@ describe('thinking display', () => {
     expect(resolveThinkingDisplayFlag({}, false)).toBeUndefined();
   });
 
-  it('knows which chat views draw thinking: the session\'s own pick first, then the one for all chats', () => {
-    expect(viewModeShowsThinking({ transcriptViewMode: 'thinking' }, 's1')).toBe(true);
-    expect(viewModeShowsThinking({ transcriptViewMode: 'verbose' }, 's1')).toBe(true);
-    expect(viewModeShowsThinking({ transcriptViewMode: 'normal' }, 's1')).toBe(false);
-    expect(viewModeShowsThinking({ transcriptViewMode: null }, 's1')).toBe(false);
-    expect(viewModeShowsThinking({ transcriptViewMode: 'thinking', transcriptViewModeBySession: { s1: 'classic' } }, 's1')).toBe(false);
-    expect(viewModeShowsThinking({ transcriptViewMode: 'normal', transcriptViewModeBySession: { s1: 'verbose' } }, 's1')).toBe(true);
-    expect(viewModeShowsThinking({ transcriptViewMode: 'thinking', transcriptViewModeBySession: { other: 'normal' } }, 's1')).toBe(true);
+  it('knows which chat views draw thinking', () => {
+    expect(viewModeShowsThinking('thinking')).toBe(true);
+    expect(viewModeShowsThinking('verbose')).toBe(true);
+    expect(viewModeShowsThinking('normal')).toBe(false);
+    expect(viewModeShowsThinking('classic')).toBe(false);
+    expect(viewModeShowsThinking(null)).toBe(false);
   });
 
   it('puts --thinking-display in the argv only when a value is given', () => {
@@ -544,5 +542,19 @@ describe('buildEntrypointEnv', () => {
   it('passes nothing when the settings env block already answered, since it wins over the shell', () => {
     const settings = { env: { CLAUDE_CODE_ENTRYPOINT: 'my-own' } };
     expect(buildEntrypointEnv({ JETBRAINS_MODE: 'true' }, settings)).toEqual({});
+  });
+});
+
+describe('buildClaudeArgs — prompt suggestions', () => {
+  it('asks for them with the documented flag where the CLI takes it', () => {
+    const args = buildClaudeArgs('--session-id', 's1', undefined, undefined, undefined, undefined, true);
+
+    expect(args.join(' ')).toContain('--prompt-suggestions true');
+  });
+
+  it('passes nothing to a CLI that does not take it', () => {
+    const args = buildClaudeArgs('--session-id', 's1', undefined, undefined, undefined, undefined, false);
+
+    expect(args).not.toContain('--prompt-suggestions');
   });
 });

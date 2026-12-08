@@ -88,7 +88,8 @@
         "unsupportedType": "不支持的文件类型:{{type}}",
         "tooLarge": "文件过大:{{size}}MB(最大 {{max}}MB)",
         "uploadFailed": "无法附加“{{name}}”",
-        "dropNotReadable": "无法读取拖入的文件。请改用 + 菜单附加。"
+        "dropNotReadable": "无法读取拖入的文件。请改用 + 菜单附加。",
+        "imageNotReadable": "无法读取图片。请将其另存为文件，然后通过 + 菜单添加。"
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "上下文 {{used}} · 总大小将在下一次回复后显示",
       "remaining": "距自动压缩还剩 {{percent}}% 的上下文。",
       "clickToCompact": "点击立即压缩。",
+      "compactNow": "立即压缩",
       "displayLabel": "徽章显示",
       "displayPercent": "比例",
       "displayTokens": "令牌",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "模式",
-      "toSwitch": "切换"
+      "toSwitch": "切换",
+      "default": "默认"
     },
     "modelTag": {
       "switchModel": "切换模型({{hint}})",
+      "switchModelNoHint": "切换模型",
       "setModelNotification": "已将模型设置为 {{model}}"
     },
     "placeholder": {
       "queueMessage": "排队发送下一条消息...",
       "hint": "@ 引用文件，/ 命令，!! 插入提示词，@@ 询问其他会话，{{send}} 发送",
       "steerMessage": "调整当前任务...",
-      "followUp": "{{send}} 发送，{{queue}} 加入队列稍后发送"
+      "followUp": "{{send}} 发送，{{queue}} 加入队列稍后发送",
+      "followUpWhenQueue": "{{send}} 加入队列稍后发送，{{queue}} 引导当前运行",
+      "hintShort": "@ 引用文件，/ 命令，!! 插入提示词，@@ 询问其他会话",
+      "queueKeyOnly": "{{key}} 加入队列稍后发送",
+      "steerKeyOnly": "{{key}} 引导当前运行"
     },
     "history": {
       "guard": "再按一次向上键浏览历史记录",
@@ -160,8 +168,9 @@
         "empty": "（空）"
       }
     },
-    "renameSuggestion": {
-      "hint": "(按 Tab 补全)"
+    "inputSuggestion": {
+      "hint": "(按 Tab 补全)",
+      "accept": "采用"
     },
     "queuedMessages": {
       "remove": "从队列中移除",
@@ -224,6 +233,7 @@
       "thinking": "思考",
       "verbose": "详细",
       "setDefault": "将“{{mode}}”设为默认",
+      "defaultBadge": "默认",
       "defaultOffer": {
         "title": "将“{{mode}}”设为默认视图？",
         "action": "设为默认",
@@ -267,6 +277,33 @@
         "hoursAgo": "{{count}} 小时前",
         "minutesAgo": "{{count}} 分钟前",
         "justNow": "刚刚"
+      },
+      "projectAccount": {
+        "connected": "此项目现在使用 {{name}}",
+        "pin": "添加到此项目并使用",
+        "unpin": "从此项目移除",
+        "dialog": {
+          "intro": "只需登录一次。列出该账户的所有项目共用此登录，全局登录保持不变。",
+          "start": "登录",
+          "waiting": "正在等待登录",
+          "mismatch": "浏览器登录的是 {{signedIn}}，而不是 {{account}}。请在 claude.ai 切换账户后重试。",
+          "failed": "无法登录。",
+          "connectionLost": "连接已断开，请重试。"
+        },
+        "sectionProject": "此项目",
+        "sectionOthers": "其他账户",
+        "badgeApiKey": "API 密钥",
+        "needsLogin": "需要登录",
+        "legacy": "项目账户的方式已更改。请将账户重新添加到此项目并登录。",
+        "apiKey": {
+          "name": "名称",
+          "key": "API 密钥",
+          "save": "保存",
+          "nameTaken": "该名称已用于订阅账户，请换一个名称。",
+          "invalidKey": "这不像是 Anthropic API 密钥。",
+          "invalidName": "该名称无法使用。",
+          "missing": "缺少密钥"
+        }
       }
     },
     "sessionDropdown": {
@@ -459,6 +496,15 @@
     "loadingModels": "正在加载模型…",
     "setModelTo": "已将模型设置为 {{model}}"
   },
+  "elicitation": {
+    "title": "{{server}} 需要你的输入",
+    "submit": "提交",
+    "openLink": "打开链接",
+    "decline": "拒绝",
+    "cancel": "取消",
+    "required": "此项为必填项。",
+    "invalid": "请输入有效的值。"
+  },
   "permissionBanner": {
     "card": {
       "question": "允许 Claude {{action}}吗？",
@@ -473,6 +519,9 @@
       "deny": "拒绝",
       "alwaysAllow": "始终允许",
       "alwaysAllowHint": "不再针对此工具询问",
+      "alwaysCovers": "“始终允许”适用于:",
+      "alwaysCoversSession": "“始终允许”在本次会话中有效,适用于:",
+      "everyUseOf": "{{tool}} 的每次使用",
       "allowOnce": "仅允许一次",
       "allowAndSwitchToAuto": "允许并切换到 Auto",
       "acceptEditsHint": "将此会话切换为接受编辑模式",
@@ -485,6 +534,22 @@
         "default": "本次会话中允许所有 {{tool}}",
         "claudeFolder": "本次会话中允许编辑此项目的 .claude 文件夹",
         "claudeUserFolder": "本次会话中允许编辑 ~/.claude 文件夹"
+      },
+      "ruleScope": {
+        "all": "所有 {{tool}} 命令",
+        "custom": "自定义…",
+        "apply": "应用",
+        "change": "更改允许范围",
+        "customHint": "* 代表任意文本。例如：{{example}}",
+        "confirmTitle": "始终允许所有 {{tool}} 命令吗？",
+        "confirmMessage": "删除或修改文件的命令今后也会直接运行，不再询问。\n\n{{scope}}。可在“设置 > 权限”中删除该规则。",
+        "confirmLabel": "允许"
+      },
+      "keptAllow": {
+        "toolInProject": "在此项目中允许所有 {{tool}}",
+        "rulesInProject": "在此项目中允许 {{rules}}",
+        "toolEverywhere": "在所有项目中允许所有 {{tool}}",
+        "rulesEverywhere": "在所有项目中允许 {{rules}}"
       },
       "sessionAllowHint": "在本次会话结束前不再询问",
       "sessionAllowEditHint": "保持当前模式。在本次会话结束前不再询问编辑",
@@ -502,6 +567,12 @@
     "yes": "是",
     "no": "否",
     "enableSessionOption": "启用",
+    "alwaysLabel": {
+      "toolInProject": "是,在此项目中允许所有 {{tool}}",
+      "rulesInProject": "是,在此项目中允许 {{rules}}",
+      "toolEverywhere": "是,在所有项目中允许所有 {{tool}}",
+      "rulesEverywhere": "是,在所有项目中允许 {{rules}}"
+    },
     "allowMcpTool": "允许 {{tool}}?",
     "editWithFile": "对 {{file}} 执行此编辑?",
     "editNoFile": "执行此编辑?",
@@ -561,6 +632,10 @@
         "claudeSettings": "Claude 配置",
         "pluginSettings": "插件配置"
       }
+    },
+    "registeredKey": {
+      "title": "服务器拒绝了账户“{{name}}”的 API 密钥",
+      "advice": "请检查密钥后用相同名称重新添加，或切换到其他账户。"
     }
   },
   "diffCard": {
@@ -1302,10 +1377,11 @@
       "fetched": "已获取",
       "searchedWeb": "已搜索网络",
       "stoppedTask": "已停止任务",
-      "ranAgent": "已运行代理",
+      "ranAgent": "已运行子代理",
       "ranWorkflow": "已运行工作流",
       "usedLabel": "已使用 {{label}}",
-      "ranAgents": "已运行 {{count}} 个代理",
+      "ranAgents": "已运行 {{count}} 个子代理",
+      "runningAgents": "正在运行 {{count}} 个子代理",
       "view_normal": "已切换到常规视图",
       "view_thinking": "已切换到思考视图",
       "view_verbose": "已切换到详细视图",
@@ -1322,6 +1398,7 @@
     "compact": {
       "title": "已压缩的会话",
       "saved": "已压缩的会话 · 节省 {{tokens}} 个令牌",
+      "from": "已压缩的会话 · 原有 {{tokens}} 个令牌",
       "notices": "Claude Code 通知 {{count}} 条"
     },
     "userFooter": {
@@ -1331,6 +1408,23 @@
       "forkHint": "从这一点开始一个新会话。当前会话保持不变。",
       "rewindHint": "将此消息及之后更改的文件恢复到这一时刻。对话保持不变。",
       "read": "已读"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} 个子代理正在工作",
+      "subagents_one": "{{count}} 个子代理正在工作",
+      "subagents_other": "{{count}} 个子代理正在工作",
+      "shell": "{{count}} 个后台命令正在运行",
+      "shell_one": "{{count}} 个后台命令正在运行",
+      "shell_other": "{{count}} 个后台命令正在运行",
+      "workflow": "{{count}} 个后台工作流正在运行",
+      "workflow_one": "{{count}} 个后台工作流正在运行",
+      "workflow_other": "{{count}} 个后台工作流正在运行",
+      "task": "{{count}} 个后台任务正在运行",
+      "task_one": "{{count}} 个后台任务正在运行",
+      "task_other": "{{count}} 个后台任务正在运行",
+      "finished": "{{count}} 个任务已完成",
+      "finished_one": "{{count}} 个任务已完成",
+      "finished_other": "{{count}} 个任务已完成"
     },
     "streaming": {
       "seconds": "{{seconds}} 秒",
@@ -1345,7 +1439,7 @@
         "fetching": "获取中",
         "pageScript": "正在运行页面脚本",
         "command": "正在运行命令",
-        "agent": "正在运行代理"
+        "agent": "正在运行子代理"
       }
     }
   },

@@ -88,7 +88,8 @@
         "unsupportedType": "نوع ملف غير مدعوم: {{type}}",
         "tooLarge": "الملف كبير جدًا: {{size}} ميغابايت (الحد الأقصى {{max}} ميغابايت)",
         "uploadFailed": "تعذّر إرفاق «{{name}}»",
-        "dropNotReadable": "تعذّرت قراءة الملفات التي تم إفلاتها. أرفقها من قائمة + بدلاً من ذلك."
+        "dropNotReadable": "تعذّرت قراءة الملفات التي تم إفلاتها. أرفقها من قائمة + بدلاً من ذلك.",
+        "imageNotReadable": "تعذّرت قراءة الصورة. احفظها كملف ثم أرفقها من قائمة +."
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "السياق {{used}} · يظهر الحجم الإجمالي بعد الرد التالي",
       "remaining": "{{percent}}% من السياق متبقٍّ حتى الضغط التلقائي.",
       "clickToCompact": "انقر للضغط الآن.",
+      "compactNow": "ضغط الآن",
       "displayLabel": "تعرض الشارة",
       "displayPercent": "النسبة",
       "displayTokens": "الرموز",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "الأوضاع",
-      "toSwitch": "للتبديل"
+      "toSwitch": "للتبديل",
+      "default": "افتراضي"
     },
     "modelTag": {
       "switchModel": "تبديل النموذج ({{hint}})",
+      "switchModelNoHint": "تبديل النموذج",
       "setModelNotification": "تعيين النموذج إلى {{model}}"
     },
     "placeholder": {
       "queueMessage": "إضافة رسالة أخرى إلى القائمة...",
       "hint": "@ للملفات، / للأوامر، !! لإدراج المطالبات، @@ لسؤال جلسة أخرى، {{send}} للإرسال",
       "steerMessage": "توجيه العملية الحالية...",
-      "followUp": "{{send}} للإرسال، {{queue}} للإضافة إلى قائمة الانتظار وإرسالها لاحقًا"
+      "followUp": "{{send}} للإرسال، {{queue}} للإضافة إلى قائمة الانتظار وإرسالها لاحقًا",
+      "followUpWhenQueue": "{{send}} للإضافة إلى قائمة الانتظار وإرسالها لاحقًا، {{queue}} لتوجيه التشغيل الحالي",
+      "hintShort": "@ للملفات، / للأوامر، !! لإدراج المطالبات، @@ لسؤال جلسة أخرى",
+      "queueKeyOnly": "{{key}} للإضافة إلى قائمة الانتظار",
+      "steerKeyOnly": "{{key}} لتوجيه التشغيل الحالي"
     },
     "history": {
       "guard": "اضغط ↑ مرة أخرى لتصفح السجل",
@@ -160,8 +168,9 @@
         "empty": "(فارغ)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tab للإكمال)"
+    "inputSuggestion": {
+      "hint": "(Tab للإكمال)",
+      "accept": "قبول"
     },
     "queuedMessages": {
       "remove": "إزالة من قائمة الانتظار",
@@ -224,6 +233,7 @@
       "thinking": "التفكير",
       "verbose": "مفصّل",
       "setDefault": "اجعل {{mode}} الافتراضي",
+      "defaultBadge": "افتراضي",
       "defaultOffer": {
         "title": "هل تريد جعل {{mode}} عرضك الافتراضي؟",
         "action": "اجعله افتراضيًا",
@@ -267,6 +277,33 @@
         "hoursAgo": "منذ {{count}} ساعة",
         "minutesAgo": "منذ {{count}} دقيقة",
         "justNow": "الآن"
+      },
+      "projectAccount": {
+        "connected": "يستخدم هذا المشروع الآن {{name}}",
+        "pin": "الإضافة إلى هذا المشروع والاستخدام",
+        "unpin": "الإزالة من هذا المشروع",
+        "dialog": {
+          "intro": "سجّل الدخول مرة واحدة. تشترك كل المشاريع التي تتضمن هذا الحساب في تسجيل الدخول، ويبقى الدخول العام كما هو.",
+          "start": "تسجيل الدخول",
+          "waiting": "في انتظار تسجيل دخولك",
+          "mismatch": "سجّل المتصفح الدخول باسم {{signedIn}} وليس {{account}}. بدّل الحساب على claude.ai ثم أعد المحاولة.",
+          "failed": "تعذّر تسجيل الدخول.",
+          "connectionLost": "انقطع الاتصال. أعد المحاولة."
+        },
+        "sectionProject": "هذا المشروع",
+        "sectionOthers": "حسابات أخرى",
+        "badgeApiKey": "مفتاح API",
+        "needsLogin": "يلزم تسجيل الدخول",
+        "legacy": "تغيّرت طريقة عمل حسابات المشاريع. أضف الحساب إلى هذا المشروع من جديد لتسجيل الدخول.",
+        "apiKey": {
+          "name": "الاسم",
+          "key": "مفتاح API",
+          "save": "حفظ",
+          "nameTaken": "هذا الاسم مستخدم لحساب اشتراك. استخدم اسمًا آخر.",
+          "invalidKey": "لا يبدو هذا مفتاح API من Anthropic.",
+          "invalidName": "لا يمكن استخدام هذا الاسم.",
+          "missing": "لا يوجد مفتاح"
+        }
       }
     },
     "sessionDropdown": {
@@ -472,6 +509,15 @@
     "loadingModels": "جارٍ تحميل النماذج…",
     "setModelTo": "تعيين النموذج إلى {{model}}"
   },
+  "elicitation": {
+    "title": "يحتاج {{server}} إلى إدخال منك",
+    "submit": "إرسال",
+    "openLink": "فتح الرابط",
+    "decline": "رفض",
+    "cancel": "إلغاء",
+    "required": "هذا الحقل مطلوب.",
+    "invalid": "أدخل قيمة صالحة."
+  },
   "permissionBanner": {
     "card": {
       "question": "هل تسمح لـ Claude بـ{{action}}؟",
@@ -486,6 +532,9 @@
       "deny": "رفض",
       "alwaysAllow": "السماح دائمًا",
       "alwaysAllowHint": "عدم السؤال مرة أخرى لهذه الأداة",
+      "alwaysCovers": "يشمل «السماح دائمًا»:",
+      "alwaysCoversSession": "يستمر «السماح دائمًا» طوال هذه الجلسة ويشمل:",
+      "everyUseOf": "كل استخدام لـ {{tool}}",
       "allowOnce": "السماح مرة واحدة",
       "allowAndSwitchToAuto": "السماح والتبديل إلى Auto",
       "acceptEditsHint": "يحوّل هذه الجلسة إلى وضع قبول التعديلات",
@@ -498,6 +547,22 @@
         "default": "السماح بجميع {{tool}} لهذه الجلسة",
         "claudeFolder": "السماح بالتعديلات في مجلد ‎.claude‎ لهذا المشروع لهذه الجلسة",
         "claudeUserFolder": "السماح بالتعديلات في مجلد ‎~/.claude‎ لهذه الجلسة"
+      },
+      "ruleScope": {
+        "all": "جميع أوامر {{tool}}",
+        "custom": "مخصص…",
+        "apply": "تطبيق",
+        "change": "تغيير ما يُسمح به",
+        "customHint": "تمثل * أي نص. مثال: {{example}}",
+        "confirmTitle": "السماح دائمًا بجميع أوامر {{tool}}؟",
+        "confirmMessage": "ستعمل أيضًا الأوامر التي تحذف الملفات أو تغيرها دون سؤال.\n\n{{scope}}. يمكنك حذف القاعدة من الإعدادات > الأذونات.",
+        "confirmLabel": "سماح"
+      },
+      "keptAllow": {
+        "toolInProject": "السماح بجميع {{tool}} في هذا المشروع",
+        "rulesInProject": "السماح بـ {{rules}} في هذا المشروع",
+        "toolEverywhere": "السماح بجميع {{tool}} في كل المشاريع",
+        "rulesEverywhere": "السماح بـ {{rules}} في كل المشاريع"
       },
       "sessionAllowHint": "لن يُطلب مجددًا حتى تنتهي هذه الجلسة",
       "sessionAllowEditHint": "يبقى الوضع الحالي كما هو. لن يُسأل عن التعديلات مجددًا حتى تنتهي هذه الجلسة",
@@ -515,6 +580,12 @@
     "yes": "نعم",
     "no": "لا",
     "enableSessionOption": "تفعيل",
+    "alwaysLabel": {
+      "toolInProject": "نعم، السماح بجميع {{tool}} في هذا المشروع",
+      "rulesInProject": "نعم، السماح بـ {{rules}} في هذا المشروع",
+      "toolEverywhere": "نعم، السماح بجميع {{tool}} في كل المشاريع",
+      "rulesEverywhere": "نعم، السماح بـ {{rules}} في كل المشاريع"
+    },
     "allowMcpTool": "السماح بـ {{tool}}؟",
     "editWithFile": "إجراء هذا التعديل على {{file}}؟",
     "editNoFile": "إجراء هذا التعديل؟",
@@ -574,6 +645,10 @@
         "claudeSettings": "إعدادات Claude",
         "pluginSettings": "إعدادات الإضافة"
       }
+    },
+    "registeredKey": {
+      "title": "رفض الخادم مفتاح API للحساب \"{{name}}\"",
+      "advice": "تحقّق من المفتاح وأضِفه مرة أخرى بالاسم نفسه، أو بدّل إلى حساب آخر."
     }
   },
   "diffCard": {
@@ -1399,10 +1474,11 @@
       "fetched": "تم الجلب",
       "searchedWeb": "تم البحث في الويب",
       "stoppedTask": "تم إيقاف المهمة",
-      "ranAgent": "تم تشغيل وكيل",
+      "ranAgent": "تم تشغيل وكيل فرعي",
       "ranWorkflow": "تم تشغيل سير عمل",
       "usedLabel": "تم استخدام {{label}}",
-      "ranAgents": "تم تشغيل {{count}} وكلاء",
+      "ranAgents": "تم تشغيل {{count}} وكلاء فرعيين",
+      "runningAgents": "جارٍ تشغيل {{count}} وكلاء فرعيين",
       "view_normal": "تم التبديل إلى العرض العادي",
       "view_thinking": "تم التبديل إلى عرض التفكير",
       "view_verbose": "تم التبديل إلى العرض المفصل",
@@ -1424,6 +1500,7 @@
     "compact": {
       "title": "جلسة مضغوطة",
       "saved": "جلسة مضغوطة · تم توفير {{tokens}} رمز",
+      "from": "جلسة مضغوطة · من {{tokens}} رمز",
       "notices": "إشعارات Claude Code: {{count}}"
     },
     "userFooter": {
@@ -1433,6 +1510,43 @@
       "forkHint": "يبدأ جلسة جديدة من هذه النقطة. تبقى هذه الجلسة كما هي.",
       "rewindHint": "يعيد الملفات التي تغيّرت منذ هذه الرسالة إلى حالتها آنذاك. تبقى المحادثة كما هي.",
       "read": "مقروء"
+    },
+    "backgroundWork": {
+      "subagents": "الوكلاء الفرعيون العاملون: {{count}}",
+      "subagents_one": "{{count}} وكيل فرعي يعمل",
+      "subagents_other": "الوكلاء الفرعيون العاملون: {{count}}",
+      "subagents_zero": "لا يوجد وكلاء فرعيون يعملون",
+      "subagents_two": "وكيلان فرعيان يعملان",
+      "subagents_few": "{{count}} وكلاء فرعيين يعملون",
+      "subagents_many": "{{count}} وكيلًا فرعيًا يعملون",
+      "shell": "أوامر الخلفية قيد التشغيل: {{count}}",
+      "shell_one": "{{count}} أمر في الخلفية قيد التشغيل",
+      "shell_other": "أوامر الخلفية قيد التشغيل: {{count}}",
+      "shell_zero": "لا توجد أوامر خلفية قيد التشغيل",
+      "shell_two": "أمران في الخلفية قيد التشغيل",
+      "shell_few": "{{count}} أوامر في الخلفية قيد التشغيل",
+      "shell_many": "{{count}} أمرًا في الخلفية قيد التشغيل",
+      "workflow": "مسارات العمل في الخلفية قيد التشغيل: {{count}}",
+      "workflow_one": "{{count}} سير عمل في الخلفية قيد التشغيل",
+      "workflow_other": "مسارات العمل في الخلفية قيد التشغيل: {{count}}",
+      "workflow_zero": "لا توجد مسارات عمل قيد التشغيل",
+      "workflow_two": "مسارا عمل في الخلفية قيد التشغيل",
+      "workflow_few": "{{count}} مسارات عمل في الخلفية قيد التشغيل",
+      "workflow_many": "{{count}} مسار عمل في الخلفية قيد التشغيل",
+      "task": "مهام الخلفية قيد التشغيل: {{count}}",
+      "task_one": "{{count}} مهمة في الخلفية قيد التشغيل",
+      "task_other": "مهام الخلفية قيد التشغيل: {{count}}",
+      "task_zero": "لا توجد مهام خلفية قيد التشغيل",
+      "task_two": "مهمتان في الخلفية قيد التشغيل",
+      "task_few": "{{count}} مهام في الخلفية قيد التشغيل",
+      "task_many": "{{count}} مهمة في الخلفية قيد التشغيل",
+      "finished": "المهام المكتملة: {{count}}",
+      "finished_one": "اكتملت {{count}} مهمة",
+      "finished_other": "المهام المكتملة: {{count}}",
+      "finished_zero": "لم تكتمل أي مهمة",
+      "finished_two": "اكتملت مهمتان",
+      "finished_few": "اكتملت {{count}} مهام",
+      "finished_many": "اكتملت {{count}} مهمة"
     },
     "streaming": {
       "seconds": "{{seconds}} ث",
@@ -1447,7 +1561,7 @@
         "fetching": "قيد الجلب",
         "pageScript": "تشغيل نص الصفحة",
         "command": "تشغيل أمر",
-        "agent": "تشغيل وكيل"
+        "agent": "جارٍ تشغيل وكيل فرعي"
       }
     }
   },

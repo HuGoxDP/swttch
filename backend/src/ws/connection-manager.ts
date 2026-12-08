@@ -6,6 +6,7 @@ import { listsHold, type ListScope } from '../core/features/sessionListScope';
 import { disableIdleShutdown } from '../config/environment';
 import { Claude } from '../core/claude';
 import { recordTurnEnd } from '../core/features/turnEnds';
+import { logDebug } from '../logging/log-level';
 
 const SESSION_CLEANUP_GRACE_MS = 30_000;
 /**
@@ -134,6 +135,13 @@ interface SessionRecord {
    */
   thinkingDisplay: string | null;
   /**
+   * The `promptSuggestionEnabled` setting the live CLI was started under. The CLI keeps it for the life of the
+   * process, so a change reaches it only through a restart.
+   */
+  promptSuggestionEnabled: boolean;
+  /** The account the live CLI's env was given (`accountSpawnKey`), '' for the CLI's own login. */
+  accountSpawnKey: string;
+  /**
    * Saved account the LIVE process authenticated as. Credentials are read at spawn
    * from one shared slot, so a switch made for ANOTHER session does not reach this
    * one: the process keeps running as whoever it started as until it is restarted.
@@ -160,6 +168,12 @@ interface SessionRecord {
    * this session's CLI be stopped": a CLI with an open request is waiting on a person.
    */
   openRequests: Map<string, Record<string, unknown>>;
+  /**
+   * The `prompt_suggestion` event that followed the last answer, exactly as the CLI
+   * wrote it, until another turn starts or the process ends. The CLI does not write it
+   * to the transcript, so a screen that attaches later gets it from here.
+   */
+  promptSuggestion: Record<string, unknown> | null;
 }
 
 interface ClientRecord {
@@ -550,6 +564,11 @@ export class ConnectionManager {
     return this.clientMap.get(connectionId)?.panelId ?? null;
   }
 
+  /** Which view of its panel this connection is; null for a browser client, or a page that did not say. */
+  getViewIdByConnectionId(connectionId: string): string | null {
+    return this.clientMap.get(connectionId)?.viewId ?? null;
+  }
+
   /**
    * Choose the ONE tab that should deliver a due scheduled message, so the
    * message is sent exactly like a person sending it from that window (and only
@@ -749,19 +768,23 @@ export class ConnectionManager {
       }
       // A process that died ends the turn for whoever waits for it, though no `result` will come.
       recordTurnEnd(sessionId);
+      session.promptSuggestion = null;
     }
 
     if (type === MessageType.CLI_EVENT) {
       const now = Date.now();
       session.lastCliEventAt = now;
       session.cliTurnOpen = payload.type !== 'result';
-      // The model speaking starts a turn and the `result` ends it; the notices that trail a result do neither.
+      // The model speaking starts a turn and the `result` ends it; the notices that trail a result do neither, nor
+      // does a sub-agent working on after the answer ended (see startsTurn).
       if (payload.type === 'result') session.turnStartedAt = 0;
-      else if ((payload.type === 'assistant' || payload.type === 'stream_event') && session.turnStartedAt === 0) {
+      else if (!payload.parent_tool_use_id && (payload.type === 'assistant' || payload.type === 'stream_event') && session.turnStartedAt === 0) {
         session.turnStartedAt = now;
       }
       if (payload.type === 'result') session.turnUnanswered = false;
       else if (startsTurn(payload)) session.turnUnanswered = true;
+      if (payload.type === 'prompt_suggestion') session.promptSuggestion = payload;
+      else if (startsTurn(payload)) session.promptSuggestion = null;
       if (schedulesWork(payload)) session.holdsScheduledWork = true;
     }
 
@@ -882,7 +905,7 @@ export class ConnectionManager {
     if (pendingTimer) {
       clearTimeout(pendingTimer);
       this.cleanupTimers.delete(sessionId);
-      console.error(
+      logDebug(
         '[node-backend]',
         `Cancelled cleanup timer for session ${sessionId} (subscriber reconnected)`,
       );
@@ -890,13 +913,30 @@ export class ConnectionManager {
 
     client.subscribedSessionId = sessionId;
 
-    console.error(
+    logDebug(
       '[node-backend]',
       `${connectionId} subscribed to session ${sessionId} (subscribers: ${session.subscribers.size})`,
     );
 
     // A screen that was not there when the CLI asked still has to be able to answer.
-    for (const request of session.openRequests.values()) {
+    this.sendOpenRequests(connectionId, sessionId);
+    this.sendPromptSuggestion(connectionId, sessionId);
+  }
+
+  /** Whether [connectionId] is already watching [sessionId]. */
+  isSubscribed(connectionId: string, sessionId: string): boolean {
+    return this.clientMap.get(connectionId)?.subscribedSessionId === sessionId;
+  }
+
+  /** Send one screen the suggestion still standing for [sessionId], if there is one. */
+  sendPromptSuggestion(connectionId: string, sessionId: string): void {
+    const suggestion = this.sessionRegistry.get(sessionId)?.promptSuggestion;
+    if (suggestion) this.sendTo(connectionId, MessageType.CLI_EVENT, suggestion);
+  }
+
+  /** Send one screen every question of [sessionId] that nobody has answered yet. */
+  sendOpenRequests(connectionId: string, sessionId: string): void {
+    for (const request of this.sessionRegistry.get(sessionId)?.openRequests.values() ?? []) {
       this.sendTo(connectionId, MessageType.CLI_EVENT, request);
     }
   }
@@ -927,6 +967,22 @@ export class ConnectionManager {
     this.sessionRegistry.get(sessionId)?.openRequests.delete(requestId);
   }
 
+  /** Drop the open elicitation a server reported complete. */
+  forgetElicitation(sessionId: string, serverName: unknown, elicitationId: unknown): void {
+    const open = this.sessionRegistry.get(sessionId)?.openRequests;
+    for (const [requestId, event] of open ?? []) {
+      const request = event.request as Record<string, unknown> | undefined;
+      if (request?.subtype === 'elicitation' && request.mcp_server_name === serverName && request.elicitation_id === elicitationId) {
+        open?.delete(requestId);
+      }
+    }
+  }
+
+  /** The open request [requestId] of [sessionId], if nobody has answered it. */
+  getOpenRequest(sessionId: string, requestId: string): Record<string, unknown> | undefined {
+    return this.sessionRegistry.get(sessionId)?.openRequests.get(requestId);
+  }
+
   /** Whether the CLI of [sessionId] is waiting for a person to answer something. */
   hasOpenRequests(sessionId: string): boolean {
     return (this.sessionRegistry.get(sessionId)?.openRequests.size ?? 0) > 0;
@@ -948,7 +1004,7 @@ export class ConnectionManager {
       session.subscribers.delete(connectionId);
       // The last tab leaving is what closes a session.
       if (session.subscribers.size === 0) this.announceSessions();
-      console.error(
+      logDebug(
         '[node-backend]',
         `${connectionId} unsubscribed from session ${sessionId} (subscribers: ${session.subscribers.size})`,
       );
@@ -975,7 +1031,7 @@ export class ConnectionManager {
    */
   private scheduleSessionCleanup(sessionId: string): void {
     if (this.cleanupTimers.has(sessionId)) return;
-    console.error(
+    logDebug(
       '[node-backend]',
       `Session ${sessionId} has no subscribers, scheduling cleanup in ${SESSION_CLEANUP_GRACE_MS}ms`,
     );
@@ -987,7 +1043,7 @@ export class ConnectionManager {
           // The screen is gone, not the work: a CLI still producing its turn is not an
           // orphan. Look again after another grace period; the turn's `result` (or
           // its silence) is what ends the wait, so this cannot postpone it forever.
-          console.error(
+          logDebug(
             '[node-backend]',
             `Session ${sessionId} has no subscribers but its CLI is mid-turn; keeping it for now`,
           );
@@ -1003,7 +1059,9 @@ export class ConnectionManager {
   /** A message was handed to this session's CLI: its turn is open from now, before the CLI has said a word. */
   noteTurnStarted(sessionId: string): void {
     const session = this.sessionRegistry.get(sessionId);
-    if (session) session.turnUnanswered = true;
+    if (!session) return;
+    session.turnUnanswered = true;
+    session.promptSuggestion = null;
   }
 
   /**
@@ -1043,6 +1101,17 @@ export class ConnectionManager {
       if (everyScreenHidden) ids.push(session.sessionId);
     }
     return ids;
+  }
+
+  /**
+   * Whether the session's CLI can be stopped without cutting anything off: no turn waits for its `result`,
+   * nothing is scheduled inside it and no card waits for a person. Background work of its own lives elsewhere
+   * and is checked by the caller.
+   */
+  isSafeToRestart(sessionId: string): boolean {
+    const session = this.sessionRegistry.get(sessionId);
+    if (!session) return true;
+    return !session.turnUnanswered && !session.holdsScheduledWork && session.openRequests.size === 0;
   }
 
   /**
@@ -1411,8 +1480,11 @@ export class ConnectionManager {
         effortLevel: null,
         effortPick: null,
         thinkingDisplay: null,
+        promptSuggestionEnabled: true,
+        accountSpawnKey: '',
         accountId: null,
         openRequests: new Map(),
+        promptSuggestion: null,
         turnUnanswered: false,
         holdsScheduledWork: false,
       };
@@ -1441,6 +1513,8 @@ export class ConnectionManager {
     if (!proc) session.effortLevel = null;
     // And the thinking display, pinned the same way.
     if (!proc) session.thinkingDisplay = null;
+    if (!proc) session.promptSuggestionEnabled = true;
+    if (!proc) session.accountSpawnKey = '';
     // Same for the account: no process means nothing is authenticated as anyone.
     if (!proc) session.accountId = null;
   }
@@ -1514,6 +1588,26 @@ export class ConnectionManager {
   /** Thinking display the session's live CLI was started with, or null when none was passed. */
   getThinkingDisplay(sessionId: string): string | null {
     return this.sessionRegistry.get(sessionId)?.thinkingDisplay ?? null;
+  }
+
+  setAccountSpawnKey(sessionId: string, key: string): void {
+    const session = this.sessionRegistry.get(sessionId);
+    if (session) session.accountSpawnKey = key;
+  }
+
+  getAccountSpawnKey(sessionId: string): string {
+    return this.sessionRegistry.get(sessionId)?.accountSpawnKey ?? '';
+  }
+
+  /** Record the `promptSuggestionEnabled` setting the session's live CLI process was started under. */
+  setPromptSuggestionEnabled(sessionId: string, enabled: boolean): void {
+    const session = this.getOrCreateSession(sessionId);
+    session.promptSuggestionEnabled = enabled;
+  }
+
+  /** Setting the session's live CLI was started under; on, the CLI's default, when nothing was recorded. */
+  getPromptSuggestionEnabled(sessionId: string): boolean {
+    return this.sessionRegistry.get(sessionId)?.promptSuggestionEnabled ?? true;
   }
 
   /** Record the saved account the session's live CLI process was spawned as. */
@@ -1662,7 +1756,7 @@ export class ConnectionManager {
 
     clearTimeout(this.idleShutdownTimer);
     this.idleShutdownTimer = null;
-    console.error('[node-backend]', `Idle shutdown timer cancelled (${reason})`);
+    logDebug('[node-backend]', `Idle shutdown timer cancelled (${reason})`);
   }
 
   private cleanupSession(sessionId: string): void {

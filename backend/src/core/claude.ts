@@ -12,6 +12,7 @@ import { readMergedClaudeSettings } from './features/claude-settings';
 import { normalizeSettingValue } from './features/path-settings';
 import { expandHomeDir } from './features/claudeConfigDir';
 import { getStrippableAuthEnvKeys } from './features/claude-settings';
+import { loginDir, readApiKey, readSelectedAccount } from './features/project-account-store';
 import { augmentedPath } from './augmented-path';
 import { attachMcpContainerReclaim } from './mcp-container-reclaimer';
 import { resolveWslCwd } from './wsl-path';
@@ -20,6 +21,7 @@ import { consoleSafeExecOptions } from './console-safe';
 import { pickWin32Launcher } from './which-launcher';
 import { spawnWin32JobCli, utf8BashEnv } from './win-job';
 import { decodeConsoleOutput } from './console-encoding';
+import { logDebug } from '../logging/log-level';
 
 /** `exec` options: node's own, plus a flag for one-shot callers that feed the CLI no input. */
 type ExecOptions = ExecFileOptions & { closeStdin?: boolean };
@@ -175,9 +177,44 @@ export class Claude {
   static async authStripEnv(workingDir?: string): Promise<Record<string, undefined>> {
     const keys = await getStrippableAuthEnvKeys(workingDir);
     if (keys.length > 0) {
-      console.error('[node-backend]', `Stripping inherited auth env from CLI: ${keys.join(', ')}`);
+      logDebug('[node-backend]', `Stripping inherited auth env from CLI: ${keys.join(', ')}`);
     }
     return Object.fromEntries(keys.map((k) => [k, undefined]));
+  }
+
+  /**
+   * What every auth-bearing CLI invocation for [workingDir] adds to its env: the inherited OAuth
+   * tokens stripped ({@link authStripEnv}), and, when the project uses an account of its own
+   * (#766), that account. A subscription account is chosen by the folder its login is stored in,
+   * an API key by the key itself. A project that has to sign in again points at an empty folder,
+   * so the CLI says "not logged in" instead of quietly using the global login.
+   */
+  static async authEnv(workingDir?: string): Promise<Record<string, string | undefined>> {
+    const stripped = await Claude.authStripEnv(workingDir);
+    const account = readSelectedAccount(workingDir);
+    if (!account) return stripped;
+    const none = { ...stripped, CLAUDE_CODE_OAUTH_TOKEN: undefined, ANTHROPIC_AUTH_TOKEN: undefined };
+    const key = account.kind === 'api_key' ? readApiKey(account.name) : null;
+    if (key) return { ...none, ANTHROPIC_API_KEY: key };
+    return {
+      ...none,
+      ANTHROPIC_API_KEY: undefined,
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: // A missing key, a legacy pin or an account not signed in must not quietly fall back to the global login.
+      loginDir(account.kind === 'subscription' && account.ready ? account.name : '_signin-needed'),
+    };
+  }
+
+  /**
+   * {@link exec} for questions about the global login (`auth status`): inherited tokens are
+   * stripped as in {@link execAuthed}, but a project's own account is not applied, because the
+   * account details the CLI reports come from the shared config and not from that account (#766).
+   */
+  static async execGlobal(
+    args: string[],
+    workingDir: string | undefined,
+    options: Parameters<typeof Claude.exec>[1] = {},
+  ): ReturnType<typeof Claude.exec> {
+    return Claude.exec(args, { ...options, env: { ...(await Claude.authStripEnv(workingDir)), ...options.env } });
   }
 
   /**
@@ -203,7 +240,7 @@ export class Claude {
           Object.entries(nativeEnv).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
         )
       : {};
-    const stripEnv = await Claude.authStripEnv(workingDir);
+    const stripEnv = await Claude.authEnv(workingDir);
     return Claude.spawn(
       args,
       { ...options, env: { ...settingsEnv, ...options?.env, ...stripEnv } },
@@ -221,7 +258,7 @@ export class Claude {
     workingDir?: string,
     options?: ExecFileOptions,
   ): Promise<{ stdout: string; stderr: string }> {
-    const stripEnv = await Claude.authStripEnv(workingDir);
+    const stripEnv = await Claude.authEnv(workingDir);
     // `workingDir` names the project; `cwd` is what {@link exec} reads to settle the Claude
     // data directory. Callers pass the project through the first and mostly leave the second
     // empty, and without this line every one of them would reset the directory to global.

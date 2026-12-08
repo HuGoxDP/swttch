@@ -25,6 +25,14 @@ Attachments used to be easy to lose track of: only pictures could be dropped or 
 
 Pictures of the kinds **png, jpeg, gif and webp** that you drop or paste, up to **10 MB**, are still attached **inline**, as before: Claude receives the picture itself. A picture over 10 MB shows "File too large", and every other kind (svg, heic, bmp and so on) becomes an ordinary file chip.
 
+### Pasting a picture that cannot be read
+
+Some apps put **a file path inside their own folder** on the clipboard when you copy a picture. WeChat on macOS does. The embedded browser receives that file, but macOS may refuse it the read.
+
+- In a **JetBrains IDE**, a file on the clipboard is **always pasted, whatever the reason it could not be read**. The IDE reads **the picture itself**, which the clipboard carries alongside the path, and attaches it inline (for a single picture). When it cannot, the files arrive as **file chips**, the way a drop of them does. For a file copied in a file manager such as the Finder, the picture on the clipboard is **the file's icon**, so the icon is not used and the file arrives as a chip. When some of several files could not be read, all of them arrive as chips.
+- In a **JetBrains IDE**, a picture file dropped on the box is attached **once**: the path chip with the same name that the IDE reports is not added beside it. Other files and folders arrive as path chips as before.
+- Only where there is no way to get the file (a plain browser that withholds it, or a dropped file that cannot be read), a line under the chips says **the image could not be read**. Save it as a file and attach it with the **+** menu.
+
 ### Why a browser makes a copy
 
 A browser never tells a web page where a dropped file lives on disk, so the app cannot attach "the file at that path". Instead the file is sent to the app in pieces and **saved as a copy** here:
@@ -127,7 +135,6 @@ Claude gets the **paths of files and folders listed in the order you set**, and 
 ## Limits
 
 - A browser copy is a **snapshot**. Edit the original and you have to attach it again.
-- Dropping an **empty folder** into a browser fails: there is nothing to copy, and the line under the chips names it. Empty subfolders inside a folder are not kept.
 - A **huge folder** (think `node_modules`) is sent file by file and takes as long as that takes. Cancel it with the **×** on its chip.
 - Pasting a **folder** works only where the browser hands the folder over; if it does not, the line under the chips names it.
 - A video the browser cannot play, a picture over 10 MB and a video over 32 MB keep their icon. The file is still attached, only the preview is missing.

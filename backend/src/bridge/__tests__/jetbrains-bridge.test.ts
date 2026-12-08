@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JetBrainsBridge, parseClipboardResult, parseProjectRoots, redactRpcLog } from '../jetbrains-bridge';
 import { MessageType } from '../../shared';
+import { mkdtemp, readFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import * as settings from '../../core/features/settings';
+import * as winJob from '../../core/win-job';
+import * as systemFileDialog from '../system-file-dialog';
 
 type MsgHandler = (data: Buffer) => void;
 type CloseHandler = () => void;
@@ -273,7 +278,12 @@ describe('JetBrainsBridge.pushHostMode project targeting', () => {
     expect(b.send).not.toHaveBeenCalled();
   });
 
-  it('falls back to every client when no project path is given', async () => {
+  // A global save reaches every window, but a window whose project chose its own host must keep it (#713).
+  it('tells each window the value that applies to its own project on a global save', async () => {
+    vi.spyOn(settings, 'readMergedSettings').mockImplementation(async (path?: string) => ({
+      settings: { hostMode: path === '/home/u/alpha' ? 'editor-tab' : 'tool-window' },
+      overrides: path === '/home/u/alpha' ? ['hostMode'] : [],
+    }));
     const bridge = new JetBrainsBridge();
     const a = createMockWs();
     const b = createMockWs();
@@ -285,13 +295,33 @@ describe('JetBrainsBridge.pushHostMode project targeting', () => {
     });
     registerRoots(a, ['/home/u/alpha']);
     registerRoots(b, ['/home/u/beta']);
+    await vi.waitFor(() => {
+      expect(a.send.mock.calls.length).toBeGreaterThan(1);
+      expect(b.send.mock.calls.length).toBeGreaterThan(1);
+    });
     a.send.mockClear();
     b.send.mockClear();
 
     bridge.pushHostModeForProject('tool-window', undefined);
 
-    expect(sentMessage(a)?.params).toEqual({ hostMode: 'tool-window' });
+    await vi.waitFor(() => {
+      expect(a.send).toHaveBeenCalled();
+      expect(b.send).toHaveBeenCalled();
+    });
+    expect(sentMessage(a)?.params).toEqual({ hostMode: 'editor-tab' });
     expect(sentMessage(b)?.params).toEqual({ hostMode: 'tool-window' });
+  });
+
+  it('gives a window that has not announced a project the global value', async () => {
+    const bridge = new JetBrainsBridge();
+    const a = createMockWs();
+    bridge.addRpcClient(a as never);
+    await vi.waitFor(() => expect(a.send).toHaveBeenCalled());
+    a.send.mockClear();
+
+    bridge.pushHostModeForProject('tool-window', undefined);
+
+    expect(sentMessage(a)?.params).toEqual({ hostMode: 'tool-window' });
   });
 });
 
@@ -689,5 +719,164 @@ describe('JetBrainsBridge — system app and file manager requests (#567)', () =
     expect(sentMethod(ws)).toBe(MessageType.REVEAL_FILE);
     ws.emitMessage({ jsonrpc: '2.0', id: 'rpc-1', result: { ok: false } });
     await expect(done).rejects.toThrow('C:/x.png');
+  });
+});
+
+// Newer IDEs open the Windows file window in a way that loses the extensions when several files
+// are picked. The IDE answers that the window is not its to open, and this bridge opens it.
+describe('JetBrainsBridge.pickFiles', () => {
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+
+  const onPlatform = (platform: string) => Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+
+  afterEach(() => {
+    if (originalPlatform) Object.defineProperty(process, 'platform', originalPlatform);
+    vi.restoreAllMocks();
+  });
+
+  function ask(result: Record<string, unknown>) {
+    const bridge = new JetBrainsBridge();
+    const ws = createMockWs();
+    bridge.addRpcClient(ws as never);
+    const answer = bridge.pickFiles({ mode: 'files', multiple: true });
+    const sent = JSON.parse(ws.send.mock.calls[0][0] as string) as { id: string; params: Record<string, unknown> };
+    ws.emitMessage({ jsonrpc: '2.0', id: sent.id, result });
+    return { answer, params: sent.params };
+  }
+
+  it('tells the IDE whether a system window can be opened here', async () => {
+    onPlatform('darwin');
+    const onMac = ask({ paths: [] });
+    await onMac.answer;
+    expect(onMac.params.systemDialogAvailable).toBe(true);
+
+    onPlatform('win32');
+    vi.spyOn(winJob, 'isPowerShellUsable').mockReturnValue(true);
+    const windows = ask({ paths: [] });
+    await windows.answer;
+    expect(windows.params).toMatchObject({ mode: 'files', multiple: true, systemDialogAvailable: true });
+
+    vi.spyOn(winJob, 'isPowerShellUsable').mockReturnValue(false);
+    const withoutPowerShell = ask({ paths: [] });
+    await withoutPowerShell.answer;
+    expect(withoutPowerShell.params.systemDialogAvailable).toBe(false);
+
+    onPlatform('linux');
+    const linux = ask({ paths: [] });
+    await linux.answer;
+    expect(linux.params.systemDialogAvailable).toBe(true);
+  });
+
+  it('takes the paths the IDE picked', async () => {
+    const open = vi.spyOn(systemFileDialog, 'pickWithSystemDialog');
+
+    await expect(ask({ paths: ['/a', '/b'] }).answer).resolves.toEqual({ paths: ['/a', '/b'] });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens the system window when the IDE leaves it to this bridge', async () => {
+    onPlatform('win32');
+    vi.spyOn(winJob, 'isPowerShellUsable').mockReturnValue(true);
+    const open = vi.spyOn(systemFileDialog, 'pickWithSystemDialog')
+      .mockResolvedValue({ paths: ['C:\\work\\a.txt', '\\\\server\\share\\b.txt'] });
+
+    // Written the way the IDE writes its own paths, whichever of the two opened the window.
+    await expect(ask({ paths: [], useSystemDialog: true }).answer)
+      .resolves.toEqual({ paths: ['C:/work/a.txt', '//server/share/b.txt'] });
+    expect(open).toHaveBeenCalledWith('files', true);
+  });
+
+  it('falls back to the IDE window when the system window cannot be opened', async () => {
+    onPlatform('win32');
+    vi.spyOn(winJob, 'isPowerShellUsable').mockReturnValue(true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(systemFileDialog, 'pickWithSystemDialog').mockRejectedValue(new Error('Add-Type is blocked'));
+    const bridge = new JetBrainsBridge();
+    const ws = createMockWs();
+    bridge.addRpcClient(ws as never);
+    const answer = bridge.pickFiles({ mode: 'files', multiple: true });
+    // Only the picks: a bridge also tells a new IDE client other things.
+    const picks = () => ws.send.mock.calls
+      .map(([raw]) => JSON.parse(raw as string) as { id: string; method: string; params: Record<string, unknown> })
+      .filter((sent) => sent.method === MessageType.PICK_FILES);
+
+    ws.emitMessage({ jsonrpc: '2.0', id: picks()[0].id, result: { paths: [], useSystemDialog: true } });
+    await vi.waitFor(() => expect(picks()).toHaveLength(2));
+    expect(picks()[1].params).toMatchObject({ mode: 'files', multiple: true, systemDialogAvailable: false });
+    ws.emitMessage({ jsonrpc: '2.0', id: picks()[1].id, result: { paths: ['C:/work/a.txt'] } });
+
+    await expect(answer).resolves.toEqual({ paths: ['C:/work/a.txt'] });
+  });
+
+  // A backslash is part of a name outside Windows.
+  it('leaves the paths of other systems as they are', async () => {
+    onPlatform('darwin');
+    vi.spyOn(systemFileDialog, 'pickWithSystemDialog').mockResolvedValue({ paths: ['/work/a\\b.txt'] });
+
+    await expect(ask({ paths: [], useSystemDialog: true }).answer).resolves.toEqual({ paths: ['/work/a\\b.txt'] });
+  });
+});
+
+// The IDE's own save window is not the operating system's on Windows, so the IDE leaves it to
+// this bridge, which also writes the file.
+describe('JetBrainsBridge.saveFile', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function start() {
+    const bridge = new JetBrainsBridge();
+    const ws = createMockWs();
+    bridge.addRpcClient(ws as never);
+    const saves = () => ws.send.mock.calls
+      .map(([raw]) => JSON.parse(raw as string) as { id: string; method: string; params: Record<string, unknown> })
+      .filter((sent) => sent.method === MessageType.SAVE_FILE);
+    const answer = bridge.saveFile({ suggestedName: 'a.txt', contents: 'hello' });
+    const reply = (index: number, result: Record<string, unknown>) =>
+      ws.emitMessage({ jsonrpc: '2.0', id: saves()[index].id, result });
+    return { answer, saves, reply };
+  }
+
+  it('takes the path the IDE saved to', async () => {
+    vi.spyOn(winJob, 'isPowerShellUsable').mockReturnValue(true);
+    const { answer, saves, reply } = start();
+
+    expect(saves()[0].params).toMatchObject({ suggestedName: 'a.txt', contents: 'hello', systemDialogAvailable: true });
+    reply(0, { path: '/work/a.txt' });
+
+    await expect(answer).resolves.toEqual({ path: '/work/a.txt' });
+  });
+
+  it('asks the system window and writes the file when the IDE leaves it to this bridge', async () => {
+    const target = join(await mkdtemp(join(tmpdir(), 'ccg-save-')), 'a.txt');
+    vi.spyOn(systemFileDialog, 'saveWithSystemDialog').mockResolvedValue(target);
+    const { answer, reply } = start();
+
+    reply(0, { useSystemDialog: true });
+
+    // The IDE writes paths with forward slashes on Windows too, and this answer reads like its own.
+    await expect(answer).resolves.toEqual({ path: target.replace(/\\/g, '/') });
+    await expect(readFile(target, 'utf-8')).resolves.toBe('hello');
+  });
+
+  it('saves nothing when the person cancels', async () => {
+    vi.spyOn(systemFileDialog, 'saveWithSystemDialog').mockResolvedValue(null);
+    const { answer, saves, reply } = start();
+
+    reply(0, { useSystemDialog: true });
+
+    await expect(answer).resolves.toEqual({ path: null });
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('falls back to the IDE window when the system window cannot be opened', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(systemFileDialog, 'saveWithSystemDialog').mockRejectedValue(new Error('blocked'));
+    const { answer, saves, reply } = start();
+
+    reply(0, { useSystemDialog: true });
+    await vi.waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1].params).toMatchObject({ systemDialogAvailable: false });
+    reply(1, { path: '/work/a.txt' });
+
+    await expect(answer).resolves.toEqual({ path: '/work/a.txt' });
   });
 });

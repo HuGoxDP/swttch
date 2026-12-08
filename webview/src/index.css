@@ -684,6 +684,32 @@ body {
   --diff-normal-text: var(--text-primary);
 }
 
+/* ============================================
+   Change box: the transcript's changed lines and the permission card's (issue #805)
+   Light is derived from the desktop app's diff component: its git-added #1e9e3c and
+   git-removed #cd2054 mixed into the surface. Dark is measured on the desktop app's
+   frames. Both boxes sit outside the transcript's stylesheet, so these are global.
+   ============================================ */
+:root {
+  --change-add-bg:      color-mix(in lab, var(--surface-base) 88%, #1e9e3c);
+  --change-del-bg:      color-mix(in lab, var(--surface-base) 90%, #cd2054);
+  --change-add-bar:     color-mix(in lab, #1e9e3c 86%, black);
+  --change-del-bar:     color-mix(in lab, #cd2054 90%, black);
+  --change-del-bar-alt: transparent;
+  --change-add-chip:    rgb(30 158 60 / 0.15);
+  --change-del-chip:    rgb(205 32 84 / 0.15);
+}
+
+.dark {
+  --change-add-bg:      rgb(37 56 38);
+  --change-del-bg:      rgb(44 28 30);
+  --change-add-bar:     rgb(55 169 68);
+  --change-del-bar:     rgb(206 97 118);
+  --change-del-bar-alt: rgb(94 1 20);
+  --change-add-chip:    rgb(44 84 44);
+  --change-del-chip:    rgb(96 26 44);
+}
+
 .diff-viewer .diff {
   background: var(--diff-bg);
   border-radius: 0.25rem;
@@ -1141,12 +1167,22 @@ body {
   box-shadow: 0 0 0 3px var(--accent-primary-subtle);
 }
 
-/* A browser without scroll anchoring (WebKit before Safari 27, so every browser on iOS before it) paints one frame
-   with everything below moved when a code block above the reader trades its stand-in height for its real one: the
-   change is told to the page only after that frame. Code blocks are drawn at their real height there (#747). The
-   stand-in is set inline by streamdown, hence `!important`. */
-@supports not (overflow-anchor: auto) {
+/* WebKit moves what is being read when a code block above the reader trades its stand-in height for its real one.
+   Without scroll anchoring (WebKit before Safari 27, so every browser on iOS before it) it paints one frame with
+   everything below moved: the change is told to the page only after that frame. iOS 27 has anchoring, and during a
+   flick it still shows a blank stretch where the block is about to be drawn and then leaps several hundred pixels
+   past it. So code blocks are drawn at their real height on iOS and wherever there is no anchoring (#747). Only
+   WebKit on iOS knows `-webkit-touch-callout`. The stand-in is set inline by streamdown, hence `!important`. */
+@supports (-webkit-touch-callout: none) or (not (overflow-anchor: auto)) {
   [data-streamdown="code-block"] {
     content-visibility: visible !important;
   }
+}
+
+/* A tab the IDE has covered while the page still believes it is visible (#768): the browser would go on drawing every
+   animation for nobody. Set by useCoveredPageMark. */
+html[data-ccg-covered] *,
+html[data-ccg-covered] *::before,
+html[data-ccg-covered] *::after {
+  animation-play-state: paused !important;
 }

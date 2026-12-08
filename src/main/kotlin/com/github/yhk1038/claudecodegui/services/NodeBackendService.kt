@@ -240,8 +240,9 @@ class NodeBackendService : Disposable {
                 toolUseId: String?,
                 sessionId: String?,
                 controlRequestId: String?,
+                sessionAllowHolds: Boolean,
             ) {
-                any()?.openDiff(filePath, oldContent, newContent, toolUseId, sessionId, controlRequestId)
+                any()?.openDiff(filePath, oldContent, newContent, toolUseId, sessionId, controlRequestId, sessionAllowHolds)
                     ?: warn("openDiff")
             }
 
@@ -324,17 +325,29 @@ class NodeBackendService : Disposable {
                 any()?.openTerminal(workingDir) ?: warn("openTerminal")
             }
 
-            override suspend fun openDevTools() {
-                any()?.openDevTools() ?: warn("openDevTools")
+            // DevTools belong to one view: the one that asked, or any panel when its tab has since
+            // been closed.
+            private fun asking(panelId: String?, viewId: String?): NodeProcessManager.RpcHandler? =
+                panelId?.let { id -> handlers.view(id) { it.viewId == viewId } } ?: any()
+
+            override suspend fun openDevTools(panelId: String?, viewId: String?) {
+                asking(panelId, viewId)?.openDevTools(panelId, viewId) ?: warn("openDevTools")
             }
+
+            override suspend fun getDevToolsAvailable(panelId: String?, viewId: String?): Boolean =
+                asking(panelId, viewId)?.getDevToolsAvailable(panelId, viewId)
+                    ?: run { warn("getDevToolsAvailable"); true }
 
             override suspend fun openUrl(url: String) {
                 any()?.openUrl(url) ?: warn("openUrl")
             }
 
-            override suspend fun pickFiles(mode: String, multiple: Boolean): List<String> =
-                any()?.pickFiles(mode, multiple)
+            override suspend fun pickFiles(mode: String, multiple: Boolean, systemDialogAvailable: Boolean): List<String>? {
+                // Not `?:` on the answer: a null answer means "the backend opens the window", not "no panel".
+                val panel = any()
                     ?: run { warn("pickFiles"); throw RpcUserFacingException("The file dialog could not be opened: no IDE panel is open for this project") }
+                return panel.pickFiles(mode, multiple, systemDialogAvailable)
+            }
 
             override suspend fun saveFile(suggestedName: String, contents: String): String? =
                 any()?.saveFile(suggestedName, contents) ?: run { warn("saveFile"); null }
@@ -534,8 +547,8 @@ class NodeBackendService : Disposable {
             when (method) {
                 "HOST_MODE_CHANGED" -> {
                     val hostMode = parseHostModeParam(params) ?: return
-                    HostModeCache.update(hostMode)
-                    logger.info("Cached hostMode from backend push: $hostMode (basePath=$basePath)")
+                    HostModeCache.update(hostMode, basePath)
+                    logger.debug("Cached hostMode from backend push: $hostMode (basePath=$basePath)")
                 }
                 else -> logger.warn("Unhandled RPC notification from backend: $method")
             }
@@ -941,7 +954,7 @@ class NodeBackendService : Disposable {
         val inst = backends[projectBasePath] ?: return
         inst.handlers.release(panelId, rpcHandler)
         progressListener?.let { inst.removeProgressListener(panelId, it) }
-        logger.info("Panel released: $projectBasePath::$panelId (remaining handlers: ${inst.handlers.size})")
+        logger.debug("Panel released: $projectBasePath::$panelId (remaining handlers: ${inst.handlers.size})")
     }
 
     override fun dispose() {

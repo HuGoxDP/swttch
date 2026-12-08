@@ -88,7 +88,8 @@
         "unsupportedType": "Tipo de archivo no compatible: {{type}}",
         "tooLarge": "Archivo demasiado grande: {{size}}MB (máx. {{max}}MB)",
         "uploadFailed": "No se pudo adjuntar «{{name}}»",
-        "dropNotReadable": "No se pudieron leer los archivos soltados. Adjúntalos con el menú +."
+        "dropNotReadable": "No se pudieron leer los archivos soltados. Adjúntalos con el menú +.",
+        "imageNotReadable": "No se pudo leer la imagen. Guárdala como archivo y adjúntala con el menú +."
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "Contexto {{used}} · El tamaño total se muestra tras la siguiente respuesta",
       "remaining": "{{percent}}% de contexto restante hasta la compactación automática.",
       "clickToCompact": "Haz clic para compactar ahora.",
+      "compactNow": "Compactar ahora",
       "displayLabel": "La insignia muestra",
       "displayPercent": "Porcentaje",
       "displayTokens": "Tokens",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "Modos",
-      "toSwitch": "para cambiar"
+      "toSwitch": "para cambiar",
+      "default": "Predeterminado"
     },
     "modelTag": {
       "switchModel": "Cambiar modelo ({{hint}})",
+      "switchModelNoHint": "Cambiar modelo",
       "setModelNotification": "Modelo establecido en {{model}}"
     },
     "placeholder": {
       "queueMessage": "Encolar otro mensaje...",
       "hint": "@ para archivos, / para comandos, !! para insertar prompts, @@ para preguntar a otra sesión, {{send}} para enviar",
       "steerMessage": "Ajustar la ejecución actual...",
-      "followUp": "{{send}} para enviar, {{queue}} para añadir a la cola"
+      "followUp": "{{send}} para enviar, {{queue}} para añadir a la cola",
+      "followUpWhenQueue": "{{send}} para añadir a la cola, {{queue}} para redirigir la ejecución actual",
+      "hintShort": "@ para archivos, / para comandos, !! para insertar prompts, @@ para preguntar a otra sesión",
+      "queueKeyOnly": "{{key}} para añadir a la cola",
+      "steerKeyOnly": "{{key}} para redirigir la ejecución actual"
     },
     "history": {
       "guard": "Pulsa ↑ otra vez para ver el historial",
@@ -160,8 +168,9 @@
         "empty": "(vacío)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tab para completar)"
+    "inputSuggestion": {
+      "hint": "(Tab para completar)",
+      "accept": "Aceptar"
     },
     "queuedMessages": {
       "remove": "Quitar de la cola",
@@ -224,6 +233,7 @@
       "thinking": "Pensamiento",
       "verbose": "Detallado",
       "setDefault": "Hacer de {{mode}} el predeterminado",
+      "defaultBadge": "Predeterminado",
       "defaultOffer": {
         "title": "¿Quieres hacer de {{mode}} tu vista predeterminada?",
         "action": "Establecer como predeterminado",
@@ -267,6 +277,33 @@
         "hoursAgo": "hace {{count}}h",
         "minutesAgo": "hace {{count}}m",
         "justNow": "justo ahora"
+      },
+      "projectAccount": {
+        "connected": "Este proyecto ahora usa {{name}}",
+        "pin": "Añadir a este proyecto y usar",
+        "unpin": "Quitar de este proyecto",
+        "dialog": {
+          "intro": "Inicia sesión una sola vez. Todos los proyectos con esta cuenta comparten la sesión; la sesión global no cambia.",
+          "start": "Iniciar sesión",
+          "waiting": "Esperando que inicies sesión",
+          "mismatch": "El navegador inició sesión como {{signedIn}}, no como {{account}}. Cambia de cuenta en claude.ai e inténtalo de nuevo.",
+          "failed": "No se pudo iniciar sesión.",
+          "connectionLost": "Se perdió la conexión. Inténtalo de nuevo."
+        },
+        "sectionProject": "Este proyecto",
+        "sectionOthers": "Otras cuentas",
+        "badgeApiKey": "Clave de API",
+        "needsLogin": "Requiere inicio de sesión",
+        "legacy": "El funcionamiento de las cuentas de proyecto ha cambiado. Vuelve a añadir la cuenta a este proyecto para iniciar sesión.",
+        "apiKey": {
+          "name": "Nombre",
+          "key": "Clave de API",
+          "save": "Guardar",
+          "nameTaken": "Ese nombre ya es una cuenta de suscripción. Usa otro.",
+          "invalidKey": "Eso no parece una clave de API de Anthropic.",
+          "invalidName": "Ese nombre no se puede usar.",
+          "missing": "Falta la clave"
+        }
       }
     },
     "sessionDropdown": {
@@ -460,6 +497,15 @@
     "loadingModels": "Cargando modelos…",
     "setModelTo": "Establecer modelo en {{model}}"
   },
+  "elicitation": {
+    "title": "{{server}} necesita que introduzcas datos",
+    "submit": "Enviar",
+    "openLink": "Abrir enlace",
+    "decline": "Rechazar",
+    "cancel": "Cancelar",
+    "required": "Este campo es obligatorio.",
+    "invalid": "Introduce un valor válido."
+  },
   "permissionBanner": {
     "card": {
       "question": "¿Permitir que Claude pueda {{action}}?",
@@ -474,6 +520,9 @@
       "deny": "Denegar",
       "alwaysAllow": "Permitir siempre",
       "alwaysAllowHint": "No volver a preguntar para esta herramienta",
+      "alwaysCovers": "“Permitir siempre” se aplica a:",
+      "alwaysCoversSession": "“Permitir siempre” dura lo que esta sesión y abarca:",
+      "everyUseOf": "cada uso de {{tool}}",
       "allowOnce": "Permitir una vez",
       "allowAndSwitchToAuto": "Permitir y cambiar a Auto",
       "acceptEditsHint": "Cambia esta sesión al modo “Aceptar ediciones”",
@@ -486,6 +535,22 @@
         "default": "Permitir todo {{tool}} en esta sesión",
         "claudeFolder": "Permitir ediciones en la carpeta .claude de este proyecto en esta sesión",
         "claudeUserFolder": "Permitir ediciones en la carpeta ~/.claude en esta sesión"
+      },
+      "ruleScope": {
+        "all": "todos los comandos de {{tool}}",
+        "custom": "Personalizado…",
+        "apply": "Aplicar",
+        "change": "Cambiar lo que se permite",
+        "customHint": "* representa cualquier texto. Ejemplo: {{example}}",
+        "confirmTitle": "¿Permitir siempre todos los comandos de {{tool}}?",
+        "confirmMessage": "Los comandos que borran o cambian archivos también se ejecutarán sin preguntar.\n\n{{scope}}. Puedes eliminar la regla en Ajustes > Permisos.",
+        "confirmLabel": "Permitir"
+      },
+      "keptAllow": {
+        "toolInProject": "Permitir todo {{tool}} en este proyecto",
+        "rulesInProject": "Permitir {{rules}} en este proyecto",
+        "toolEverywhere": "Permitir todo {{tool}} en todos los proyectos",
+        "rulesEverywhere": "Permitir {{rules}} en todos los proyectos"
       },
       "sessionAllowHint": "No vuelve a preguntar hasta que termine esta sesión",
       "sessionAllowEditHint": "Mantiene el modo actual. No vuelve a preguntar por ediciones hasta que termine esta sesión",
@@ -503,6 +568,12 @@
     "yes": "Sí",
     "no": "No",
     "enableSessionOption": "Activar",
+    "alwaysLabel": {
+      "toolInProject": "Sí, permitir todo {{tool}} en este proyecto",
+      "rulesInProject": "Sí, permitir {{rules}} en este proyecto",
+      "toolEverywhere": "Sí, permitir todo {{tool}} en todos los proyectos",
+      "rulesEverywhere": "Sí, permitir {{rules}} en todos los proyectos"
+    },
     "allowMcpTool": "¿Permitir {{tool}}?",
     "editWithFile": "¿Hacer esta edición en {{file}}?",
     "editNoFile": "¿Hacer esta edición?",
@@ -562,6 +633,10 @@
         "claudeSettings": "configuración de Claude",
         "pluginSettings": "configuración del plugin"
       }
+    },
+    "registeredKey": {
+      "title": "El servidor rechazó la clave API de la cuenta \"{{name}}\"",
+      "advice": "Revisa la clave y vuelve a añadirla con el mismo nombre, o cambia a otra cuenta."
     }
   },
   "diffCard": {
@@ -1329,10 +1404,11 @@
       "fetched": "Obtenido",
       "searchedWeb": "Buscó en la web",
       "stoppedTask": "Tarea detenida",
-      "ranAgent": "Ejecutó agente",
+      "ranAgent": "Subagente ejecutado",
       "ranWorkflow": "Flujo de trabajo ejecutado",
       "usedLabel": "Usó {{label}}",
-      "ranAgents": "Ejecutó {{count}} agentes",
+      "ranAgents": "Ejecutó {{count}} subagentes",
+      "runningAgents": "Ejecutando {{count}} subagentes",
       "view_normal": "Se ha cambiado a la vista normal",
       "view_thinking": "Se ha cambiado a la vista Pensamiento",
       "view_verbose": "Se ha cambiado a la vista detallada",
@@ -1350,7 +1426,8 @@
     },
     "compact": {
       "title": "Sesión compactada",
-      "saved": "Sesión compactada · {{tokens}} tokens ahorrados",
+      "saved": "Sesión compactada · ahorró {{tokens}} tokens",
+      "from": "Sesión compactada · de {{tokens}} tokens",
       "notices": "Avisos de Claude Code: {{count}}"
     },
     "userFooter": {
@@ -1360,6 +1437,28 @@
       "forkHint": "Inicia una nueva sesión a partir de este punto. Esta se queda como está.",
       "rewindHint": "Devuelve los archivos modificados desde este mensaje a su estado de entonces. La conversación se mantiene.",
       "read": "Leído"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} subagentes trabajando",
+      "subagents_one": "{{count}} subagente trabajando",
+      "subagents_other": "{{count}} subagentes trabajando",
+      "subagents_many": "{{count}} subagentes trabajando",
+      "shell": "{{count}} comandos en segundo plano en ejecución",
+      "shell_one": "{{count}} comando en segundo plano en ejecución",
+      "shell_other": "{{count}} comandos en segundo plano en ejecución",
+      "shell_many": "{{count}} comandos en segundo plano en ejecución",
+      "workflow": "{{count}} flujos de trabajo en segundo plano en ejecución",
+      "workflow_one": "{{count}} flujo de trabajo en segundo plano en ejecución",
+      "workflow_other": "{{count}} flujos de trabajo en segundo plano en ejecución",
+      "workflow_many": "{{count}} flujos de trabajo en segundo plano en ejecución",
+      "task": "{{count}} tareas en segundo plano en ejecución",
+      "task_one": "{{count}} tarea en segundo plano en ejecución",
+      "task_other": "{{count}} tareas en segundo plano en ejecución",
+      "task_many": "{{count}} tareas en segundo plano en ejecución",
+      "finished": "{{count}} tareas finalizadas",
+      "finished_one": "{{count}} tarea finalizada",
+      "finished_other": "{{count}} tareas finalizadas",
+      "finished_many": "{{count}} tareas finalizadas"
     },
     "streaming": {
       "seconds": "{{seconds}} s",
@@ -1374,7 +1473,7 @@
         "fetching": "Obteniendo",
         "pageScript": "Ejecutando script de página",
         "command": "Ejecutando un comando",
-        "agent": "Ejecutando un agente"
+        "agent": "Ejecutando subagente"
       }
     }
   },

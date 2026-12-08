@@ -56,10 +56,13 @@ import { useSessionContext } from '../../contexts/SessionContext';
 import { useAwaitingNotifications, useDocumentTitle } from '../../hooks';
 import { useMarkSessionRead } from '../../hooks/useMarkSessionRead';
 import { useReportPanelVisibility } from '../../hooks/useReportPanelVisibility';
+import { useCoveredPageMark } from '@/hooks/useCoveredPageMark';
 import { useReportSessionActivity } from '../../hooks/useReportSessionActivity';
 import { useTopBar } from '../../contexts/TopBarContext';
 import { usePendingAskUserQuestion } from '../../hooks/usePendingAskUserQuestion';
 import { usePendingPermissions } from '../../hooks/usePendingPermissions';
+import { usePendingElicitation } from '@/hooks/usePendingElicitation';
+import { ElicitationCard } from './ElicitationCard';
 import { usePendingPlanApproval } from '../../hooks/usePendingPlanApproval';
 import { useChatAutoScroll } from './useChatAutoScroll';
 import { useApi } from '../../contexts/ApiContext';
@@ -72,9 +75,11 @@ import { buildEntries } from './sendList';
 import { SendListContext } from './SendListContext';
 import { hideCliNotes } from './hideCliNotes';
 import { placeCompactCommand } from './placeCompactCommand';
+import { hideCompactOutput } from './transcript/compact';
 import { splitSectionsAtGap } from './windowGapSections';
 import { ENTRY_UUID_ATTRIBUTE, useScrollAnchor } from './useScrollAnchor';
 import { ReadBeforeCommit } from './ReadBeforeCommit';
+import { useKeepComposerCaret } from './useKeepComposerCaret';
 import { withoutSplitResults } from './withoutSplitResults';
 import { useManualScrollAnchoring } from './useManualScrollAnchoring';
 import { useChatWindowConfig } from '@/hooks/useChatWindowConfig';
@@ -84,6 +89,8 @@ import { AutoResumeProvider } from '@/contexts/AutoResumeContext';
 import { BacklinkedSessionsProvider } from '@/contexts/BacklinkedSessionsContext';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { ChatInput } from './ChatInput';
+import { NextGenChatInput } from './NextGenChatInput';
+import { NextGenScrollButton } from './NextGenScrollButton';
 import { AccountSwitchErrorBanner } from './AccountSwitchErrorBanner';
 import { SendIndex, SEND_INDEX_RAIL_WIDTH } from './SendIndex';
 import { ChatFollowContext } from './ChatFollowContext';
@@ -91,6 +98,8 @@ import { carriedSend } from './SendIndex/carriedSend';
 import { useSessionSends } from '@/hooks/useSessionSends';
 import type { SessionSend } from '@/shared';
 import { rectMetrics } from '@/utils/zoomRects';
+import { createGapWall } from '@/utils/gapWall';
+import { afterHeldPages, flushHeldPages, noteScroll, onScrollQuiet, scrollGateBusy, watchTouches } from '@/utils/scrollGate';
 
 /** Stable empty list, so a session with no index yet does not re-render everything each time. */
 const EMPTY_SENDS: SessionSend[] = [];
@@ -189,6 +198,9 @@ function ChatPageContent() {
   // The send index sits on the start edge in the transcript view modes, where user messages are on the end side,
   // drawn over the chat; the classic chat keeps it on the end edge, in the strip the chat reserves there.
   const railAtStart = transcriptViewMode !== null;
+  // The Transcript view modes draw their own composer; the classic chat keeps the one released so far (#771).
+  const Composer = transcriptViewMode === null ? ChatInput : NextGenChatInput;
+  const keepComposerCaret = useKeepComposerCaret(Composer);
   const { isTopBarDisplayed, topBarHeight } = useTopBar();
   const paneColumn = usePaneColumn();
   const paneColumnWidth = usePaneWidth(true);
@@ -211,11 +223,23 @@ function ChatPageContent() {
    * (issue #456) — `isStreaming` stays true through a prompt, because the turn
    * really has not ended, so it cannot answer this question on its own.
    */
-  const isAwaitingUser = Boolean(pendingUserAnswer || pendingPlan || pendingPermission);
+  // An MCP server's input request (#810). It is shown once nothing else is asking.
+  const { pending: pendingElicitation, respond: respondElicitation } = usePendingElicitation();
+  const isAwaitingUser = Boolean(pendingUserAnswer || pendingPlan || pendingPermission || pendingElicitation);
+  const elicitationShown = pendingUserAnswer || pendingPlan || pendingPermission ? null : pendingElicitation;
+  const elicitationCard = elicitationShown && (
+    <ElicitationCard
+      key={elicitationShown.controlRequestId}
+      elicitation={elicitationShown}
+      centered={transcriptViewMode === null}
+      onRespond={(action, content) => respondElicitation(elicitationShown.controlRequestId, action, content)}
+    />
+  );
   const cardWaiting = Boolean(pendingPermission && usesDesktopPermissionCard(pendingPermission.toolName, transcriptViewMode));
   // A question or a plan waiting for its answer in the views that follow the desktop app says "Input needed" too.
   const answerCard = transcriptViewMode !== null && Boolean(pendingUserAnswer || pendingPlan);
-  const inputNeeded = cardWaiting || answerCard;
+  const elicitationInChat = transcriptViewMode !== null && elicitationShown !== null;
+  const inputNeeded = cardWaiting || answerCard || elicitationInChat;
   // What was written under the card goes out the moment the card is answered.
   // What was written under the card reaches the CLI before the card is answered, so the turn that goes on after
   // the answer already has it and answers it with the rest (the desktop app's order), not in a turn of its own.
@@ -263,6 +287,7 @@ function ChatPageContent() {
   useReportSessionActivity(currentSessionId, isStreaming, isAwaitingUser);
   // A session nobody is looking at can have its CLI stopped until the next message.
   useReportPanelVisibility();
+  useCoveredPageMark();
   // Looking at a session is what marks it read (issue #449).
   useMarkSessionRead(currentSessionId, isStreaming);
 
@@ -316,6 +341,8 @@ function ChatPageContent() {
   }, []);
   const isHeldUuid = useCallback((uuid: string) => heldIndexOf().has(uuid), [heldIndexOf]);
   const { capture: captureScrollAnchor, restore: restoreScrollAnchor, forget: forgetScrollAnchor } = useScrollAnchor(scrollContainerRef, isHeldUuid);
+  // Stops a scroll where the held messages end, until the next page is in (#747, see utils/gapWall).
+  const [gapWall] = useState(createGapWall);
   const prevOldestUuidRef = useRef<string | null>(null);
   const prevGapKeyRef = useRef<string | null>(null);
   // Set while a scroll to the bottom is on its way, so the pages it passes are not loaded for nothing.
@@ -326,8 +353,18 @@ function ChatPageContent() {
   // The window is brought back in line with the reader's page by `reconcile`, defined further down; the
   // scroll to the bottom asks for one more pass when it is over.
   const reconcileRef = useRef<() => void>(() => {});
+  // A jump to a send is a move made on purpose: the follow lets go, and the wall at the gap lets the move through.
+  const releaseForJump = useCallback(() => {
+    gapWall.release();
+    releaseFollow();
+  }, [gapWall, releaseFollow]);
   // The last page asked for and when, so a page that adds nothing new is not asked for again at once.
   const lastRequestRef = useRef<{ key: string; at: number } | null>(null);
+  // One function for as long as the page lives, so that asking for it again while it waits asks once (see reconcile).
+  const reconcileWhenQuiet = useCallback(() => reconcileRef.current(), []);
+  // The session shown, read when a page request ends, which can be after the reader has opened another.
+  const shownSessionRef = useRef(currentSessionId);
+  shownSessionRef.current = currentSessionId;
 
   useEffect(() => {
     hasMoreOlderRef.current = hasMoreOlder;
@@ -339,27 +376,27 @@ function ChatPageContent() {
     prevGapKeyRef.current = null;
     lastRequestRef.current = null;
     forgetScrollAnchor();
+    gapWall.release();
     windowSettlingUntilRef.current = 0;
     isLoadingMoreRef.current = false;
     setLoadingPage(null);
-  }, [currentSessionId, forgetScrollAnchor]);
+  }, [currentSessionId, forgetScrollAnchor, gapWall]);
 
   // restoreQueuedMessages runs first: it turns the CLI's queue bookkeeping back
   // into the user messages it never wrote to the session file, so mergeToolResults
   // sees the same shape it would for any other conversation. mergeSplitThinkingMessages
   // rejoins a thinking stretch one response wrote as two session entries (#496).
   const workflowState = useOptionalWorkflowState();
-  const liveEndedIds = workflowState?.liveEndedIds;
-  const taskList = workflowState?.tasks;
+  const liveEndedRuns = workflowState?.liveEndedRuns;
   const mergedMessages = useMemo(() => {
-    const merged = mergeToolResults(mergeSplitThinkingMessages(hideCliNotes(placeCompactCommand(restoreQueuedMessages(messages)))), {
+    const merged = mergeToolResults(mergeSplitThinkingMessages(hideCliNotes(hideCompactOutput(placeCompactCommand(restoreQueuedMessages(messages))))), {
       keepTaskNotices: transcriptViewMode !== null,
     });
     // Not the results whose calls are on a page still to come (see withoutSplitResults).
     const shown = withoutSplitResults(merged, messages, windowGap, hasMoreOlder);
-    // The notice of a task whose end this screen saw, until the CLI's own is read back (next-gen view only).
-    return transcriptViewMode !== null ? withLiveTaskNotices(shown, taskList ?? [], liveEndedIds) : shown;
-  }, [messages, windowGap, hasMoreOlder, transcriptViewMode, taskList, liveEndedIds]);
+    // The notice of a run whose end this screen saw, until the CLI's own is read back (next-gen view only).
+    return transcriptViewMode !== null ? withLiveTaskNotices(shown, liveEndedRuns) : shown;
+  }, [messages, windowGap, hasMoreOlder, transcriptViewMode, liveEndedRuns]);
 
   // One split, read by both the transcript and the send index. See the
   // `sections` prop on ChatMessageArea for why it is not computed there.
@@ -419,6 +456,7 @@ function ChatPageContent() {
         prevScrollTopRef.current = el.scrollTop;
         lastScrollHeightRef.current = el.scrollHeight;
       }
+      gapWall.note(el);
     }
 
     prevOldestUuidRef.current = oldestLoadedUuid;
@@ -426,12 +464,13 @@ function ChatPageContent() {
     // The screen is now as the reader sees it: note the place for the next change.
     captureScrollAnchor();
     if (topMoved || gapMoved) noteManualAnchor();
-  }, [messages, oldestLoadedUuid, windowGapKey, currentSessionId, restoreScrollAnchor, captureScrollAnchor, noteManualAnchor, prevScrollTopRef, lastScrollHeightRef]);
+  }, [messages, oldestLoadedUuid, windowGapKey, currentSessionId, restoreScrollAnchor, captureScrollAnchor, noteManualAnchor, prevScrollTopRef, lastScrollHeightRef, gapWall]);
 
   const scrollToBottom = useCallback(() => {
     // The newest pages are always held, so the way down never waits for the backend: the
     // pages the scroll passes on the way are not worth loading.
     scrollingToBottomRef.current = true;
+    gapWall.release();
     window.setTimeout(() => {
       scrollingToBottomRef.current = false;
       reconcileRef.current();
@@ -440,12 +479,13 @@ function ChatPageContent() {
     // pages still being drawn) and stutters while they come in. The newest pages are held, so go straight there.
     // The follow is switched on again by the same call, so what streams in afterwards is followed (#701).
     followToBottom({ instant: true });
-  }, [followToBottom]);
+  }, [followToBottom, gapWall]);
 
   useAwaitingNotifications(currentSession?.title ?? null, {
     pendingPermission: pendingPermission !== null,
     pendingPlanApproval: pendingPlan !== null,
-    pendingUserAnswer: pendingUserAnswer !== null,
+    // An input request is announced like a question: both are the agent waiting for an answer to be typed.
+    pendingUserAnswer: pendingUserAnswer !== null || pendingElicitation !== null,
   });
 
   // Read at the moment of a request rather than closed over, because a request
@@ -479,7 +519,13 @@ function ChatPageContent() {
     // The page is drawn a piece at a time after it has arrived (see `startTransition` in useChatStream), so "no
     // longer loading" is said the same way: it is written to the screen with the page, not ahead of it.
     return request(currentSessionId).finally(() => {
-      startTransition(() => setLoadingPage(null));
+      // If the page itself is waiting for scrolling to stop (utils/scrollGate), this is queued after it. The page and
+      // the end of loading are then applied together, and the loading guard is not released before the page is shown.
+      afterHeldPages(() => {
+        // Another session has been opened meanwhile: the loading shown is its own, if any.
+        if (shownSessionRef.current !== currentSessionId) return;
+        startTransition(() => setLoadingPage(null));
+      });
     });
   }, [currentSessionId, captureScrollAnchor]);
 
@@ -499,11 +545,14 @@ function ChatPageContent() {
   // history was. A scroll prefetch may already be running, so it is waited out first rather than
   // answered with a second request for the same page.
   const loadThrough = useCallback(async (uuid: string): Promise<void> => {
+    gapWall.release();
+    // The reader asked to be taken somewhere: a page waiting for them to stop scrolling goes in now.
+    flushHeldPages();
     for (let waited = 0; isLoadingMoreRef.current && waited < 100; waited++) {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     await requestPage('older', sessionId => api.sessions.loadAround(sessionId, uuid));
-  }, [requestPage, api.sessions]);
+  }, [requestPage, api.sessions, gapWall]);
 
   // Which entries the transcript holds, asked about from outside the render.
   // The set is rebuilt only when the messages are not the ones it was built from.
@@ -530,8 +579,9 @@ function ChatPageContent() {
     // The frame loop cannot be left to notice it: see `beforeJump`.
     beforeJump: () => {
       autoFollowRef.current = false;
+      gapWall.release();
     },
-  }), [currentSessionId, api.sessions, isEntryLoaded, loadThrough, autoFollowRef]);
+  }), [currentSessionId, api.sessions, isEntryLoaded, loadThrough, autoFollowRef, gapWall]);
 
   /**
    * The indexes, among the held messages, of the first and the last entry on the screen. Both ends and
@@ -577,6 +627,11 @@ function ChatPageContent() {
    */
   const reconcile = useCallback(() => {
     if (!scrollContainerRef.current || !currentSessionId || isLoadingMoreRef.current) return;
+    // On iOS, what is above the reader is left alone while they scroll. While a finger is on the screen or the page is
+    // still coasting, the scroll correction that keeps the content in place may be undone, and the content jumps by a
+    // whole page (#747, see utils/scrollGate). Only the stretch below them is filled; the rest waits until they stop.
+    const scrolling = scrollGateBusy();
+    if (scrolling) onScrollQuiet(reconcileWhenQuiet);
     // Entries just drawn are not at their final height yet (a long reply is folded a frame after it lands, so
     // the entries above the reader shrink by hundreds of pixels), and the reader's range measured on them
     // is off by whole pages: a page loaded for it was dropped again for the range measured a frame later,
@@ -589,14 +644,19 @@ function ChatPageContent() {
           reconcileRef.current();
         }, settlingFor + 20);
       }
-      return;
     }
     const range = readerRange();
     if (range === null) return;
     const state = windowStateRef.current;
     const config = windowConfigRef.current;
-    let step = nextStep(messagesRef.current, state, config, range.top, range.bottom);
-    if (step.kind === 'none' && config.recycle === false) {
+    // While the screen settles, only the page that goes into the stretch below the reader is asked for: it moves
+    // nothing they read, and made to wait it is overtaken by a quick scroll (#747). While they scroll (iOS), pages
+    // above them are asked for too, so one is ready when they reach it: the loader holds it until they stop
+    // (utils/scrollGate). Only dropping a page waits.
+    const onlyBelow = settlingFor > 0;
+    const noDrop = scrolling && !onlyBelow;
+    let step = nextStep(messagesRef.current, state, config, range.top, range.bottom, { onlyBelow, noDrop });
+    if (step.kind === 'none' && config.recycle === false && !onlyBelow) {
       // The way the chat loaded before the window: the next older page is asked for once the reader is within
       // a screen (at least 400px) of the top, and nothing is ever dropped.
       const el = scrollContainerRef.current;
@@ -628,12 +688,16 @@ function ChatPageContent() {
     } else {
       requestPage('gap', sessionId => api.sessions.loadOlder(sessionId, step.beforeUuid, state.gap?.afterUuid))?.catch(failed);
     }
-  }, [currentSessionId, readerRange, captureScrollAnchor, dropWindowPage, requestPage, api.sessions, scrollContainerRef]);
+  }, [currentSessionId, readerRange, captureScrollAnchor, dropWindowPage, requestPage, api.sessions, scrollContainerRef, reconcileWhenQuiet]);
   reconcileRef.current = reconcile;
 
   const handleScroll = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
+
+    noteScroll(el.scrollTop, el.scrollHeight - el.clientHeight); // lets page changes wait until scrolling stops (utils/scrollGate)
+    // A scroll stops where the held messages end.
+    gapWall.onScroll(el, autoFollowRef.current || scrollingToBottomRef.current);
 
     // 1. Debounced save scroll position to localStorage
     rememberScrollPosition();
@@ -643,7 +707,13 @@ function ChatPageContent() {
 
     // 3. Note the entry in view, so a page added above it does not move the reader (see useScrollAnchor).
     captureScrollAnchor();
-  }, [rememberScrollPosition, reconcile, captureScrollAnchor]);
+  }, [rememberScrollPosition, reconcile, captureScrollAnchor, gapWall, autoFollowRef]);
+
+  // Track the fingers on the chat, so page changes can wait until scrolling stops (utils/scrollGate).
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    return el ? watchTouches(el) : undefined;
+  }, [scrollContainerRef]);
 
   // After the held messages change, or a request ends, ask again: the page that just arrived may not
   // have been enough, and no scroll event is coming to say so.
@@ -656,7 +726,7 @@ function ChatPageContent() {
   // selection anywhere in the chat.
   return (
     /* A jump to a send (the send index, a pinned send's button) stops the follow before it starts (#701). */
-    <ChatFollowContext.Provider value={releaseFollow}>
+    <ChatFollowContext.Provider value={releaseForJump}>
     {/* While the preview pane is a column, the chat is narrowed to what is left of the window. The
         transform makes the chat the frame its fixed header is placed in, so the header narrows with it. */}
     <div
@@ -719,6 +789,7 @@ function ChatPageContent() {
       */}
       <SendIndex sections={sections} sessionSends={sessionSends} side={railAtStart ? 'start' : 'end'} />
       <ReadBeforeCommit when={`${oldestLoadedUuid}|${windowGapKey}`} read={captureScrollAnchor} />
+      <ReadBeforeCommit when={transcriptViewMode === null ? 'classic' : 'next-gen'} read={keepComposerCaret} />
       <div
         ref={scrollContainerRef}
         data-chat-scroll
@@ -729,7 +800,9 @@ function ChatPageContent() {
           // How wide the chat column and the input may grow, and the side padding they take from the `sm` width up.
           // The transcript view modes use a wider column than the classic chat's 44rem; everything that sets a column
           // width reads these and falls back to its own.
-          ...(railAtStart ? ({ '--chat-column-max': '70rem', '--chat-column-px': '2rem' } as React.CSSProperties) : {}),
+          ...(railAtStart
+            ? ({ '--chat-column-max': '70rem', '--chat-column-px': '2rem', '--chat-input-px': '0.75rem', '--chat-input-pb': '0.5rem', '--chat-input-pt': '0px' } as React.CSSProperties)
+            : {}),
         }}
         className="flex flex-col flex-1 overflow-y-auto w-full h-screen pb-0 bg-surface-base z-0"
       >
@@ -753,7 +826,7 @@ function ChatPageContent() {
           <PendingQuestionContext.Provider value={answerCard && pendingUserAnswer ? { toolUse: pendingUserAnswer.toolUse, controlRequestId: pendingUserAnswer.controlRequestId, onDismiss: () => dismiss(pendingUserAnswer.toolUse.id) } : null}>
           <TranscriptArea
             isStreaming={isStreaming && !isAwaitingUser}
-            awaitingInput={cardWaiting || answerCard}
+            awaitingInput={inputNeeded}
             awaitingInputLine={answerCard ? 'none' : 'before'}
             trailing={
               cardWaiting && pendingPermission ? (
@@ -761,12 +834,12 @@ function ChatPageContent() {
                   permission={pendingPermission}
                   onApprove={() => answerAfterHeld(() => approvePermission(pendingPermission.controlRequestId))}
                   onApproveForSession={() => answerAfterHeld(() => approveForSession(pendingPermission.controlRequestId))}
-                  onApproveAlways={() => answerAfterHeld(() => approveAlways(pendingPermission.controlRequestId))}
+                  onApproveAlways={(rules) => answerAfterHeld(() => approveAlways(pendingPermission.controlRequestId, rules))}
                   onApproveAcceptEdits={() => answerAfterHeld(() => approveAcceptEdits(pendingPermission.controlRequestId))}
                   onDeny={(reason) => answerAfterHeld(() => denyPermission(pendingPermission.controlRequestId, reason), true)}
                   onOpenDiffOverlay={setDiffOverlayToolUseId}
                 />
-              ) : null
+              ) : elicitationCard
             }
             disconnectCountdown={disconnectCountdown}
             apiRetry={apiRetry}
@@ -793,8 +866,9 @@ function ChatPageContent() {
             collapse button first of all. Capping the footer at the scroll
             container lets each panel shrink its own middle and scroll there,
             with no height worked out by hand, at any zoom or window size. */}
-        {/* It stays in here so the transcript runs on behind it and shows around
-            it. What it must not do is give up the room the container reserves
+        {/* It stays in here so that the transcript runs on behind it. The classic chat shows it around the
+            input; the Transcript views paint the strip, so nothing shows through under or beside their composer,
+            as in the desktop app. What it must not do is give up the room the container reserves
             for the send index: the end margin takes that room back, and the
             strip, stretched across the container, ends up centred instead of
             sitting a rail's width off to the start side. No `w-full`: a fixed
@@ -802,20 +876,30 @@ function ChatPageContent() {
         <SendListContext.Provider value={sendList}>
         <div
           id={CHAT_FOOTER_ID}
-          className="sticky start-0 bottom-0 z-10 flex flex-col max-h-full"
+          data-chat-composer
+          className={`sticky start-0 bottom-0 z-10 flex flex-col max-h-full ${transcriptViewMode === null ? '' : 'bg-surface-base'}`}
           style={railAtStart ? undefined : { marginInlineEnd: -SEND_INDEX_RAIL_WIDTH }}
         >
-          {showScrollButton && (
+          {transcriptViewMode === null ? (
+            showScrollButton && (
               <button
-                  onClick={scrollToBottom}
-                  data-testid={inputNeeded ? 'scroll-to-input-needed' : undefined}
-                  className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-surface-raised border border-border-default rounded-full shadow-md text-xs text-text-primary hover:bg-surface-hover transition-colors"
+                onClick={scrollToBottom}
+                data-testid={inputNeeded ? 'scroll-to-input-needed' : undefined}
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 flex items-center gap-1.5 px-3 py-1.5 bg-surface-raised border border-border-default rounded-full shadow-md text-xs text-text-primary hover:bg-surface-hover transition-colors"
               >
                 {/* While a desktop-style card waits for an answer, the pill says so, as the desktop app does. */}
                 {inputNeeded && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-blue-500" />}
                 {inputNeeded ? t('chatPage.inputNeeded') : t('chatPage.scrollToBottom')}
                 <ChevronDownIcon className="w-3.5 h-3.5" />
               </button>
+            )
+          ) : (
+            <NextGenScrollButton
+              visible={showScrollButton}
+              isStreaming={isStreaming && !isAwaitingUser}
+              inputNeeded={inputNeeded}
+              onClick={scrollToBottom}
+            />
           )}
           {composerReplaced && <ListeningNotice />}
           {currentSessionId && heldElsewhere ? (
@@ -824,12 +908,12 @@ function ChatPageContent() {
                  taking the session over, ahead of every card, so that no state leaves the person without it. A question
                  card is in the conversation above and stays answerable there (the answer is handed to that backend). */
               <HeldElsewhereInputSlot sessionId={currentSessionId}>
-                <ChatInput />
+                <Composer />
               </HeldElsewhereInputSlot>
           ) : answerCard ? (
               /* The card is part of the conversation above, after the last message, and the composer stays (#673). */
               <div>
-                <ChatInput
+                <Composer
                   cardWaiting
                   onQuestionReplied={
                     pendingUserAnswer
@@ -871,24 +955,33 @@ function ChatPageContent() {
                    and the composer stays where it is: what is typed there is an ordinary message and does not
                    answer the card (#673). */
                 <div>
-                  <ChatInput cardWaiting />
+                  <Composer cardWaiting />
                 </div>
               ) : (
                 <PermissionBanner
                     permission={pendingPermission}
                     onApprove={() => approvePermission(pendingPermission.controlRequestId)}
                     onApproveForSession={() => approveForSession(pendingPermission.controlRequestId)}
-                    onApproveAlways={() => approveAlways(pendingPermission.controlRequestId)}
+                    onApproveAlways={(rules) => approveAlways(pendingPermission.controlRequestId, rules)}
                     onApproveAcceptEdits={() => approveAcceptEdits(pendingPermission.controlRequestId)}
                     onDeny={(reason) => denyPermission(pendingPermission.controlRequestId, reason)}
                     onOpenDiffOverlay={setDiffOverlayToolUseId}
                 />
               )
+          ) : elicitationShown ? (
+              elicitationInChat ? (
+                /* Drawn after the last message, as a permission card is; the composer stays. */
+                <div>
+                  <Composer cardWaiting />
+                </div>
+              ) : (
+                elicitationCard
+              )
           ) : folderGone ? (
               <MissingFolderBar />
           ) : currentSessionId && isArchivedMark(currentSession?.sessionMark) ? (
               <ArchivedChatInputSlot sessionId={currentSessionId} focusNewSession={archivedWhileOpen}>
-                <ChatInput />
+                <Composer />
               </ArchivedChatInputSlot>
           ) : (
               /* The setup card is up, so there is nothing useful to type yet —
@@ -904,7 +997,7 @@ function ChatPageContent() {
                 className={onboarding.visible ? 'pointer-events-none opacity-40' : undefined}
                 aria-hidden={onboarding.visible || undefined}
               >
-                <ChatInput />
+                <Composer />
               </div>
           )}
         </div>

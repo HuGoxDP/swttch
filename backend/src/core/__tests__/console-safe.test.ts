@@ -50,9 +50,10 @@ const EXEMPT: Record<string, string> = {
   // The bridge opens things in front of the user on purpose: terminals, editors, folder and
   // file dialogs, the browser. windowsHide would hide the window the user asked for.
   'bridge/browser-bridge.ts': 'opens windows for the user',
-  'core/handlers/openFolderDialog.ts': 'folder dialog is the window the user asked for',
+  'bridge/windows-file-dialog.ts': 'the file window the user asked for',
   'core/features/appDetection/openAtLine.ts': "launches the user's editor, a GUI program",
   // Only ever run on macOS or Linux.
+  'bridge/linux-file-dialog.ts': 'Linux only',
   'core/os-info.ts': 'sw_vers / lsb_release, never on Windows',
   'core/features/fileIconMac.ts': 'macOS only',
   'core/features/fileIconLinux.ts': 'Linux only',

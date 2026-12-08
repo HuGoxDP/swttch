@@ -156,6 +156,10 @@
       "label": "Respect .gitignore for editor context",
       "description": "When on, contents of .gitignore'd files are excluded from the editor context — only the file path is sent."
     },
+    "promptSuggestions": {
+      "label": "Prompt suggestions",
+      "description": "Show a suggested next prompt in the message box after Claude replies. Suggestions add a little to your usage.\nKey: promptSuggestionEnabled"
+    },
     "fileCheckpointing": {
       "label": "File checkpointing",
       "description": "Snapshot files before Claude edits them, so a code rewind can restore them."
@@ -396,6 +400,10 @@
       "label": "Hide tool calls",
       "description": "Hide the cards for commands and lookups. File changes, questions and plans stay visible."
     },
+    "inlineVisuals": {
+      "label": "Inline visualizations",
+      "description": "Allow Claude to generate interactive visualizations, charts, and diagrams directly in the conversation."
+    },
     "transcriptViewMode": {
       "label": "Transcript view",
       "description": "View modes control how much detail appears in the chat transcript.",
@@ -491,6 +499,10 @@
     "inUse": "In use",
     "switch": "Switch",
     "removeAccount": "Remove account",
+    "removeConfirmTitle": "Remove this account?",
+    "removeConfirmMessage": "The saved sign-in of {{account}} will be deleted, and projects that use only this account will be released. This cannot be undone.",
+    "more": "More",
+    "pinned": "This project",
     "pool": {
       "sectionTitle": "Account Pools",
       "accountsSectionTitle": "Accounts",
@@ -543,6 +555,22 @@
     "allowAllCommands": {
       "label": "Allow all command in all sessions",
       "description": "Every session starts with “Allow all command in this session” already on, so the risk warnings the model sends are approved without showing the approval panel. A session can still turn it off for itself."
+    },
+    "allowedTools": {
+      "label": "Allowed tools",
+      "description": "Approve listed tool uses without a prompt\nKey: permissions.allow",
+      "source": {
+        "userSettings": "User settings (all projects)",
+        "projectSettings": "Project settings",
+        "localSettings": "Local project settings"
+      },
+      "empty": "No allow rules yet. “Always allow” on a permission request adds one here.",
+      "loading": "Loading…",
+      "remove": "Remove approval for {{rule}}",
+      "confirmTitle": "Delete allow rule?",
+      "confirmMessage": "Claude Code stops applying this rule.",
+      "confirm": "Delete",
+      "unreadable": "Could not read this file: {{reason}}"
     }
   },
   "about": {
@@ -681,6 +709,11 @@
       "label": "Default Model",
       "description": "Default model for new sessions",
       "defaultRecommended": "Default (recommended)",
+      "rotateModel": {
+        "label": "Next-model shortcut",
+        "description": "The key that switches the chat to the next model.",
+        "off": "Off"
+      },
       "syncToDefault": {
         "label": "Sync model changes to default",
         "description": "When switching models, also update the CLI default so new sessions keep using it — matching how the CLI's /model works. Off keeps the change to the current session only."
@@ -918,7 +951,43 @@
       "label": "Developer tools",
       "description": "Open the embedded browser's DevTools for the chat, in a separate window. On a Mac, Cmd+Option+I does the same.",
       "unavailable": "Available when running inside an IDE. In a browser, use your browser's own developer tools.",
+      "blockedDialog": {
+        "title": "Developer tools windows can't be opened in this IDE",
+        "message": "Because of a JetBrains IDE bug, opening a developer tools window in this Windows IDE freezes every JCEF view, the Swttch chat included.\nFrozen views come back only after you quit the IDE completely and start it again.\nThe \"Open DevTools\" right-click item, enabled through the Registry, freezes them the same way.",
+        "close": "Close",
+        "openInBrowser": "Open in browser",
+        "issueLink": "View the JetBrains issue",
+        "inspectTitle": "Inspect the Swttch screen inside the IDE from Chrome (nothing freezes)",
+        "steps": {
+          "openRegistry": "Press Ctrl+Shift+A, search for `Registry` and open \"Registry…\".",
+          "setPort": "Set `ide.browser.jcef.debug.port` to `9222` and restart the IDE.",
+          "openChrome": "Enter `chrome://inspect/#devices` in Chrome's address bar.",
+          "inspect": "In the list under \"localhost:9222\", click \"inspect\" for the Swttch screen.",
+          "restore": "When you're done, set the value back to `-1` and restart the IDE. While the port is open, other programs on this computer can also connect to the screens inside the IDE."
+        },
+        "browserNote": "For a quick look without any setup, you can open the Swttch screen anew in your web browser. Errors that already happened don't show up on the new screen."
+      },
       "action": "Open"
+    },
+    "commitMessage": {
+      "sectionTitle": "Commit message",
+      "unavailable": "Available when an IDE is connected.",
+      "instructions": {
+        "label": "Additional instructions",
+        "description": "Your own rules for \"Generate Commit Message\" in the IDE's Commit window. They take precedence over the built-in rules.",
+        "placeholder": "e.g. Prefix every commit message with the ticket number."
+      },
+      "useClaudeMd": {
+        "label": "Follow CLAUDE.md",
+        "description": "Also follow your CLAUDE.md files when writing the message. This can use many more tokens."
+      },
+      "shortcut": {
+        "label": "Shortcut",
+        "description": "While the Commit window is open, starts \"Generate Commit Message\" and stops it when pressed again. Saved in the IDE keymap, for every project.",
+        "remove": "Remove",
+        "conflicts": "Also assigned to: {{actions}}",
+        "failed": "Could not save the shortcut."
+      }
     }
   }
 }

@@ -88,7 +88,8 @@
         "unsupportedType": "サポートされていないファイル形式です: {{type}}",
         "tooLarge": "ファイルが大きすぎます: {{size}}MB (最大 {{max}}MB)",
         "uploadFailed": "「{{name}}」を添付できませんでした",
-        "dropNotReadable": "ドロップしたファイルを読み取れませんでした。+ メニューから添付してください。"
+        "dropNotReadable": "ドロップしたファイルを読み取れませんでした。+ メニューから添付してください。",
+        "imageNotReadable": "画像を読み取れませんでした。ファイルとして保存し、+ メニューから添付してください。"
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "コンテキスト {{used}} · 全体のサイズは次の応答のあとに表示されます",
       "remaining": "自動圧縮まで残り {{percent}}% のコンテキストがあります。",
       "clickToCompact": "クリックして今すぐ圧縮します。",
+      "compactNow": "今すぐ圧縮",
       "displayLabel": "バッジ表示",
       "displayPercent": "使用率",
       "displayTokens": "トークン",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "モード",
-      "toSwitch": "で切り替え"
+      "toSwitch": "で切り替え",
+      "default": "デフォルト"
     },
     "modelTag": {
       "switchModel": "モデルを切り替え ({{hint}})",
+      "switchModelNoHint": "モデルを切り替え",
       "setModelNotification": "モデルを {{model}} に設定しました"
     },
     "placeholder": {
       "queueMessage": "次のメッセージをキューに追加...",
       "hint": "@ ファイル参照、/ コマンド、!! プロンプト挿入、@@ 他のセッションに問い合わせ、{{send}} で送信",
       "steerMessage": "現在の作業を調整します...",
-      "followUp": "{{send}} で送信、{{queue}} でキューに追加して後で送信"
+      "followUp": "{{send}} で送信、{{queue}} でキューに追加して後で送信",
+      "followUpWhenQueue": "{{send}} でキューに追加して後で送信、{{queue}} で実行中の作業に今すぐ反映",
+      "hintShort": "@ ファイル参照、/ コマンド、!! プロンプト挿入、@@ 他のセッションに問い合わせ",
+      "queueKeyOnly": "{{key}} でキューに追加して後で送信",
+      "steerKeyOnly": "{{key}} で実行中の作業に今すぐ反映"
     },
     "history": {
       "guard": "もう一度↑で履歴を表示",
@@ -160,8 +168,9 @@
         "empty": "(空)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tabで補完)"
+    "inputSuggestion": {
+      "hint": "(Tabで補完)",
+      "accept": "採用"
     },
     "queuedMessages": {
       "remove": "キューから削除",
@@ -224,6 +233,7 @@
       "thinking": "思考",
       "verbose": "詳細",
       "setDefault": "{{mode}}をデフォルトにする",
+      "defaultBadge": "デフォルト",
       "defaultOffer": {
         "title": "{{mode}}をデフォルトの表示にしますか？",
         "action": "デフォルトに設定",
@@ -267,6 +277,33 @@
         "hoursAgo": "{{count}}時間前",
         "minutesAgo": "{{count}}分前",
         "justNow": "たった今"
+      },
+      "projectAccount": {
+        "connected": "このプロジェクトは {{name}} を使います",
+        "pin": "このプロジェクトに追加して使う",
+        "unpin": "このプロジェクトから外す",
+        "dialog": {
+          "intro": "サインインは一度だけです。このアカウントを一覧に持つすべてのプロジェクトで共有され、全体のログインは変わりません。",
+          "start": "サインイン",
+          "waiting": "サインインを待っています",
+          "mismatch": "ブラウザは {{account}} ではなく {{signedIn}} でサインインしました。claude.ai でアカウントを切り替えて、もう一度お試しください。",
+          "failed": "サインインできませんでした。",
+          "connectionLost": "接続が切れました。もう一度お試しください。"
+        },
+        "sectionProject": "このプロジェクト",
+        "sectionOthers": "その他のアカウント",
+        "badgeApiKey": "API キー",
+        "needsLogin": "サインインが必要",
+        "legacy": "プロジェクトアカウントの仕組みが変わりました。アカウントをこのプロジェクトに追加し直してサインインしてください。",
+        "apiKey": {
+          "name": "名前",
+          "key": "API キー",
+          "save": "保存",
+          "nameTaken": "その名前はサブスクリプションのアカウントで使われています。別の名前にしてください。",
+          "invalidKey": "Anthropic の API キーの形式ではありません。",
+          "invalidName": "その名前は使えません。",
+          "missing": "キーなし"
+        }
       }
     },
     "sessionDropdown": {
@@ -459,6 +496,15 @@
     "loadingModels": "モデルを読み込み中…",
     "setModelTo": "モデルを {{model}} に設定"
   },
+  "elicitation": {
+    "title": "{{server}} が入力を求めています",
+    "submit": "送信",
+    "openLink": "リンクを開く",
+    "decline": "拒否",
+    "cancel": "キャンセル",
+    "required": "この項目は必須です。",
+    "invalid": "有効な値を入力してください。"
+  },
   "permissionBanner": {
     "card": {
       "question": "Claude が{{action}}ことを許可しますか？",
@@ -473,6 +519,9 @@
       "deny": "拒否",
       "alwaysAllow": "常に許可",
       "alwaysAllowHint": "このツールについて今後確認しない",
+      "alwaysCovers": "「常に許可」の適用範囲：",
+      "alwaysCoversSession": "「常に許可」はこのセッションの間有効で、次の対象に適用されます：",
+      "everyUseOf": "{{tool}} のすべての使用",
       "allowOnce": "一度だけ許可",
       "allowAndSwitchToAuto": "許可して Auto に切り替え",
       "acceptEditsHint": "このセッションを「編集を承認」モードに切り替えます",
@@ -485,6 +534,22 @@
         "default": "このセッション中はすべての{{tool}}を許可する",
         "claudeFolder": "このセッション中はこのプロジェクトの .claude フォルダーの編集を許可する",
         "claudeUserFolder": "このセッション中は ~/.claude フォルダーの編集を許可する"
+      },
+      "ruleScope": {
+        "all": "すべての{{tool}}コマンド",
+        "custom": "カスタム…",
+        "apply": "適用",
+        "change": "許可する範囲を変更",
+        "customHint": "* は任意の文字列を表します。例: {{example}}",
+        "confirmTitle": "すべての{{tool}}コマンドを常に許可しますか？",
+        "confirmMessage": "ファイルを削除または変更するコマンドも、確認なしで実行されるようになります。\n\n{{scope}}。ルールは設定 > 権限で削除できます。",
+        "confirmLabel": "許可"
+      },
+      "keptAllow": {
+        "toolInProject": "このプロジェクトではすべての{{tool}}を許可する",
+        "rulesInProject": "このプロジェクトでは{{rules}}を許可する",
+        "toolEverywhere": "すべてのプロジェクトですべての{{tool}}を許可する",
+        "rulesEverywhere": "すべてのプロジェクトで{{rules}}を許可する"
       },
       "sessionAllowHint": "このセッションが終わるまで確認しません",
       "sessionAllowEditHint": "現在のモードは変わりません。このセッションが終わるまで編集を確認しません",
@@ -502,6 +567,12 @@
     "yes": "はい",
     "no": "いいえ",
     "enableSessionOption": "有効にする",
+    "alwaysLabel": {
+      "toolInProject": "はい、このプロジェクトではすべての{{tool}}を許可する",
+      "rulesInProject": "はい、このプロジェクトでは{{rules}}を許可する",
+      "toolEverywhere": "はい、すべてのプロジェクトですべての{{tool}}を許可する",
+      "rulesEverywhere": "はい、すべてのプロジェクトで{{rules}}を許可する"
+    },
     "allowMcpTool": "{{tool}} を許可しますか?",
     "editWithFile": "{{file}} にこの編集を行いますか?",
     "editNoFile": "この編集を行いますか?",
@@ -561,6 +632,10 @@
         "claudeSettings": "Claude 設定",
         "pluginSettings": "プラグイン設定"
       }
+    },
+    "registeredKey": {
+      "title": "サーバーがアカウント「{{name}}」の API キーを拒否しました",
+      "advice": "キーを確認して同じ名前で追加し直すか、別のアカウントに切り替えてください。"
     }
   },
   "diffCard": {
@@ -1302,10 +1377,11 @@
       "fetched": "取得完了",
       "searchedWeb": "ウェブを検索しました",
       "stoppedTask": "タスクを停止しました",
-      "ranAgent": "エージェントを実行しました",
+      "ranAgent": "サブエージェントを実行しました",
       "ranWorkflow": "ワークフローを実行しました",
       "usedLabel": "{{label}}を使用しました",
-      "ranAgents": "{{count}} 個のエージェントを実行しました",
+      "ranAgents": "{{count}} 個のサブエージェントを実行しました",
+      "runningAgents": "{{count}} 個のサブエージェントを実行中",
       "view_normal": "標準ビューに切り替えました",
       "view_thinking": "思考ビューに切り替えました",
       "view_verbose": "詳細表示に切り替えました",
@@ -1320,8 +1396,9 @@
       "finishedBackgroundCommands_other": "完了しました {{count}} 件のバックグラウンドコマンド"
     },
     "compact": {
-      "title": "圧縮されたセッション",
-      "saved": "圧縮されたセッション · {{tokens}} トークンを節約",
+      "title": "セッションを圧縮しました",
+      "saved": "セッションを圧縮しました・{{tokens}} トークンを節約",
+      "from": "セッションを圧縮しました・{{tokens}} トークンから圧縮",
       "notices": "Claude Code の通知 {{count}} 件"
     },
     "userFooter": {
@@ -1331,6 +1408,23 @@
       "forkHint": "この時点から新しいセッションを開始します。このセッションはそのまま残ります。",
       "rewindHint": "このメッセージとそれ以降に変更されたファイルをこの時点に戻します。会話はそのまま残ります。",
       "read": "既読"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} 件のサブエージェントが作業中",
+      "subagents_one": "{{count}} 件のサブエージェントが作業中",
+      "subagents_other": "{{count}} 件のサブエージェントが作業中",
+      "shell": "{{count}} 件のバックグラウンドコマンドを実行中",
+      "shell_one": "{{count}} 件のバックグラウンドコマンドを実行中",
+      "shell_other": "{{count}} 件のバックグラウンドコマンドを実行中",
+      "workflow": "{{count}} 件のバックグラウンドワークフローを実行中",
+      "workflow_one": "{{count}} 件のバックグラウンドワークフローを実行中",
+      "workflow_other": "{{count}} 件のバックグラウンドワークフローを実行中",
+      "task": "{{count}} 件のバックグラウンドタスクを実行中",
+      "task_one": "{{count}} 件のバックグラウンドタスクを実行中",
+      "task_other": "{{count}} 件のバックグラウンドタスクを実行中",
+      "finished": "{{count}} 件のタスクが完了しました",
+      "finished_one": "{{count}} 件のタスクが完了しました",
+      "finished_other": "{{count}} 件のタスクが完了しました"
     },
     "streaming": {
       "seconds": "{{seconds}} 秒",
@@ -1345,7 +1439,7 @@
         "fetching": "取得中",
         "pageScript": "ページスクリプトを実行しています",
         "command": "コマンドを実行しています",
-        "agent": "エージェントを実行しています"
+        "agent": "サブエージェント実行中"
       }
     }
   },

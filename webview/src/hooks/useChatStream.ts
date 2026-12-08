@@ -10,6 +10,7 @@ import { MessageType } from '@/shared';
 import { i18n } from '@/i18n';
 import { WorkingDirMissingError } from './WorkingDirMissingError';
 import { parseControlRequestResult } from './controlRequestResult';
+import { moveCompactNoticesAfter, placePromptSubmitNotice, placeSessionStartNotice, repeatsSessionStartNotice, sessionStartNotice } from './sessionStartNotice';
 import { SIDE_QUESTION_SUBTYPE } from '../contexts/SideQuestionContext';
 import { isCompactBoundary } from '../pages/ChatPage/transcript/compact';
 import {
@@ -26,6 +27,7 @@ import {
   type WindowState,
 } from '../utils/transcriptWindow';
 import type { ControlRequestResult, ControlResponseEvent } from './controlRequestResult';
+import { isCoveredByHost, subscribeShowing } from '@/utils/pageShowing';
 
 /** Re-export for backwards compatibility */
 export type { LoadedMessageDto as LoadedMessage } from '../types';
@@ -159,6 +161,16 @@ export interface UseChatStreamOptions {
   onControlRequestResult?: (result: ControlRequestResult) => void;
 }
 
+/** How often a reply is written into a page the host covers (see `isCoveredByHost`). */
+export const COVERED_FLUSH_MS = 1_000;
+
+/**
+ * Past this many characters a streaming reply is written at most once in `LONG_REPLY_FLUSH_MS` instead of on every
+ * frame: each write parses and lays out the reply so far, so its cost grows with it (#768).
+ */
+export const LONG_REPLY_CHARS = 4_000;
+export const LONG_REPLY_FLUSH_MS = 50;
+
 /**
  * How long a running turn survives a dropped connection before the view gives up
  * on it.
@@ -170,7 +182,14 @@ export interface UseChatStreamOptions {
  */
 export const DISCONNECT_GRACE_SECONDS = 10;
 
+/** What the CLI guesses the user will send next, for one session. */
+export interface PromptSuggestion {
+  sessionId: string;
+  text: string;
+}
+
 export interface UseChatStreamReturn {
+  promptSuggestion: PromptSuggestion | null;
   messages: LoadedMessageDto[];
   isStreaming: boolean;
   streamingMessageId: string | null;
@@ -316,6 +335,12 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
   const [error, setError] = useState<Error | null>(null);
   const [authDiagnosis, setAuthDiagnosis] = useState<{ envApiKeys: string[]; message: string } | null>(null);
   const [systemInit, setSystemInit] = useState<Record<string, unknown> | null>(null);
+  // The CLI's latest `prompt_suggestion`, with the session it was made for.
+  const [promptSuggestion, setPromptSuggestion] = useState<PromptSuggestion | null>(null);
+  // It guesses what follows the answer on screen: once another turn runs it is about the past.
+  useEffect(() => {
+    if (isStreaming) setPromptSuggestion(null);
+  }, [isStreaming]);
   const [contextWindowUsage, setContextWindowUsage] = useState<{
     totalTokens: number;
     contextWindow: number;
@@ -348,6 +373,11 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
   const pendingThinkingTokensRef = useRef<number | null>(null); // system/thinking_tokens의 누적 추정치 (RAF flush에서 반영)
   const thinkingStartAtRef = useRef<number | null>(null);      // 활성 thinking 블록의 시작 시각 (duration 측정용)
   const rafIdRef = useRef<number | null>(null);
+  // The same flush waiting on a timer first: for a page the host covers, or the pause of a long reply.
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // How much of the streaming reply has been written, and when it last was.
+  const writtenCharsRef = useRef(0);
+  const lastFlushAtRef = useRef(0);
   const streamingMessageIdRef = useRef<string | null>(null); // setState 비동기 대응
   const activeBlockIndexRef = useRef<number>(-1);             // 현재 스트리밍 중인 content block의 stream index
   const activeTextBlockIndexRef = useRef<number>(-1);         // content 배열 내 현재 활성 text 블록 인덱스
@@ -369,6 +399,8 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
   const onStreamStartRef = useRef(onStreamStart);
   const onStreamEndRef = useRef(onStreamEnd);
   const onErrorRef = useRef(onError);
+  /** What SessionStart:compact hooks said before their compaction boundary arrived (#808). */
+  const earlyCompactNoticesRef = useRef<string[]>([]);
   const onSystemMessageRef = useRef(onSystemMessage);
   const onControlRequestResultRef = useRef(onControlRequestResult);
   // A control_request command is in flight. It ends on its control_response,
@@ -432,6 +464,18 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     });
   }, []);
 
+  // Drop whatever flush is waiting, on a frame or on a timer
+  const cancelScheduledFlush = useCallback(() => {
+    if (rafIdRef.current) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    if (flushTimerRef.current !== null) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+  }, []);
+
   // Update an existing message
   const updateMessage = useCallback((id: string, updates: Partial<LoadedMessageDto>) => {
     setMessages(prev => prev.map(msg =>
@@ -441,7 +485,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
 
   // RAF flush - batch update for delta accumulation
   const flushPendingDeltas = useCallback(() => {
-    rafIdRef.current = null;
+    cancelScheduledFlush();
     const msgId = streamingMessageIdRef.current;
     if (!msgId) return;
 
@@ -455,6 +499,13 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     pendingThinkingRef.current = '';
     pendingInputJsonRef.current = '';
     pendingThinkingTokensRef.current = null;
+    writtenCharsRef.current += textDelta.length + thinkingDelta.length + inputJsonDelta.length;
+    lastFlushAtRef.current = Date.now();
+
+    // The blocks this text belongs to, read now: the updater below may run after the end of the reply has cleared
+    // the indices, and would then start a new block in the middle of a sentence.
+    const thinkingAt = activeThinkingBlockIndexRef.current;
+    const textAt = activeTextBlockIndexRef.current;
 
     setMessages(prev => prev.map(msg => {
       if (msg.uuid !== msgId) return msg;
@@ -466,7 +517,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
       // Append thinking delta to the active thinking block (index-based),
       // and fold in the latest live token estimate when present.
       if (thinkingDelta || thinkingTokens !== null) {
-        const idx = activeThinkingBlockIndexRef.current;
+        const idx = thinkingAt >= 0 ? thinkingAt : activeThinkingBlockIndexRef.current;
         if (idx >= 0 && idx < currentBlocks.length && currentBlocks[idx].type === ContentBlockType.Thinking) {
           const block = currentBlocks[idx] as ThinkingBlockDto;
           currentBlocks[idx] = {
@@ -487,7 +538,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
 
       // Append text delta to the active text block (index-based)
       if (textDelta) {
-        const idx = activeTextBlockIndexRef.current;
+        const idx = textAt >= 0 ? textAt : activeTextBlockIndexRef.current;
         if (idx >= 0 && idx < currentBlocks.length && currentBlocks[idx].type === ContentBlockType.Text) {
           const block = currentBlocks[idx] as TextBlockDto;
           currentBlocks[idx] = { ...block, text: block.text + textDelta };
@@ -528,12 +579,31 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     }));
   }, []);
 
-  // Schedule RAF flush
+  // Schedule RAF flush. A page the host covers is seen by nobody, so it is written to far less often, and a long
+  // reply waits out a pause between writes (#768).
   const scheduleFlush = useCallback(() => {
-    if (!rafIdRef.current) {
-      rafIdRef.current = requestAnimationFrame(flushPendingDeltas);
+    if (rafIdRef.current || flushTimerRef.current !== null) return;
+    if (isCoveredByHost()) {
+      flushTimerRef.current = setTimeout(flushPendingDeltas, COVERED_FLUSH_MS);
+      return;
     }
+    const pause = writtenCharsRef.current > LONG_REPLY_CHARS
+      ? LONG_REPLY_FLUSH_MS - (Date.now() - lastFlushAtRef.current)
+      : 0;
+    if (pause > 0) {
+      flushTimerRef.current = setTimeout(() => {
+        flushTimerRef.current = null;
+        rafIdRef.current = requestAnimationFrame(flushPendingDeltas);
+      }, pause);
+      return;
+    }
+    rafIdRef.current = requestAnimationFrame(flushPendingDeltas);
   }, [flushPendingDeltas]);
+
+  // Shown again, what is waiting on a timer is written at once.
+  useEffect(() => subscribeShowing(() => {
+    if (flushTimerRef.current !== null && !isCoveredByHost()) flushPendingDeltas();
+  }), [flushPendingDeltas]);
 
   // Start streaming helper - initializes all streaming refs
   const startStreaming = useCallback((messageId: string) => {
@@ -547,6 +617,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     pendingInputJsonRef.current = '';
     accumulatedInputJsonRef.current = '';
     pendingThinkingTokensRef.current = null;
+    writtenCharsRef.current = 0;
     thinkingStartAtRef.current = null;
     activeBlockIndexRef.current = -1;
     activeTextBlockIndexRef.current = -1;
@@ -637,10 +708,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     if ((pendingTextRef.current || pendingThinkingRef.current || pendingInputJsonRef.current) && streamingMessageIdRef.current) {
       flushPendingDeltas();
     }
-    if (rafIdRef.current) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
-    }
+    cancelScheduledFlush();
 
     const msgId = streamingMessageIdRef.current;
     if (msgId) {
@@ -832,7 +900,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
 
     // Dev mode fallback
     if (!bridge.isConnected) {
-      console.log('[useChatStream] Dev mode: simulating mock response');
+      console.debug('[useChatStream] Dev mode: simulating mock response');
       const mockResponse = 'This is a mock response from dev mode. Bridge not connected.';
 
       devModeTimeoutRef.current = setTimeout(() => {
@@ -883,7 +951,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     setStore(storeFrom(loadInitial(convertedMessages, hasOlder)));
     setError(null);
     setAuthDiagnosis(null);
-    console.log('[useChatStream] Loaded messages:', convertedMessages.length);
+    console.debug('[useChatStream] Loaded messages:', convertedMessages.length);
 
     // 마지막 assistant 메시지에서 usage 복원. 합계가 0인 항목은 건너뛴다 — 아직 오지 않은
     // 보고일 뿐 컨텍스트가 비었다는 뜻이 아니다(#585).
@@ -1082,10 +1150,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
     activeThinkingBlockIndexRef.current = -1;
     activeToolUseBlockIndexRef.current = -1;
     turnStartBlockCountRef.current = 0;
-    if (rafIdRef.current) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
-    }
+    cancelScheduledFlush();
     if (devModeTimeoutRef.current) {
       clearTimeout(devModeTimeoutRef.current);
       devModeTimeoutRef.current = null;
@@ -1174,26 +1239,39 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
         // the screen reads.
         if (cliEvent.subtype === 'compact_boundary') {
           const metadata = cliEvent.compact_metadata;
+          const boundaryUuid = typeof cliEvent.uuid === 'string' ? cliEvent.uuid : crypto.randomUUID();
           appendMessage({
             type: 'system',
             subtype: 'compact_boundary',
-            uuid: typeof cliEvent.uuid === 'string' ? cliEvent.uuid : crypto.randomUUID(),
+            uuid: boundaryUuid,
             timestamp: typeof cliEvent.timestamp === 'string' ? cliEvent.timestamp : undefined,
             logicalParentUuid: cliEvent.logical_parent_uuid as string | undefined,
             compactMetadata: metadata && typeof metadata === 'object' ? snakeKeysToCamel(metadata as Record<string, unknown>) : undefined,
           } as LoadedMessageDto);
+          const early = earlyCompactNoticesRef.current.splice(0);
+          setMessages((prev) => moveCompactNoticesAfter(prev, boundaryUuid, early));
         }
         // A notice the CLI raises about the session ("Compacted using a summary written while you were away …"):
         // a reopened session draws it as "Claude Code 알림", so the live screen keeps it as an entry as well.
-        if (cliEvent.subtype === 'informational' && typeof cliEvent.content === 'string' && cliEvent.content.trim()) {
-          appendMessage({
+        if (cliEvent.subtype === 'informational' && typeof cliEvent.content === 'string' && cliEvent.content.trim() && !repeatsSessionStartNotice(cliEvent.content)) {
+          const notice = {
             type: 'system',
             subtype: 'informational',
             content: cliEvent.content,
             level: typeof cliEvent.level === 'string' ? cliEvent.level : undefined,
             uuid: typeof cliEvent.uuid === 'string' ? cliEvent.uuid : crypto.randomUUID(),
             timestamp: typeof cliEvent.timestamp === 'string' ? cliEvent.timestamp : undefined,
-          } as LoadedMessageDto);
+          } as LoadedMessageDto;
+          if (cliEvent.content.startsWith('UserPromptSubmit says: ')) {
+            setMessages((prev) => placePromptSubmitNotice(prev, notice));
+          } else {
+            appendMessage(notice);
+          }
+        }
+        const hookNotice = sessionStartNotice(cliEvent as Record<string, unknown>);
+        if (hookNotice) {
+          if (cliEvent.hook_name === 'SessionStart:compact') earlyCompactNoticesRef.current.push(hookNotice.uuid as string);
+          setMessages((prev) => placeSessionStartNotice(prev, hookNotice));
         }
         onSystemMessageRef.current?.(cliEvent as Record<string, unknown>);
         return;
@@ -1798,8 +1876,19 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
         return;
       }
 
+      // ── prompt_suggestion ──
+      // Sent after a turn's `result`, when the CLI has a guess at the next message.
+      if (eventType === 'prompt_suggestion') {
+        const text = cliEvent.suggestion;
+        const sessionId = cliEvent.session_id;
+        if (typeof text === 'string' && text !== '' && typeof sessionId === 'string') {
+          setPromptSuggestion({ sessionId, text });
+        }
+        return;
+      }
+
       // ── 미지원 타입 — crash 방지 ──
-      console.log('[useChatStream] Unhandled CLI_EVENT type:', eventType, cliEvent);
+      console.warn('[useChatStream] Unhandled CLI_EVENT type:', eventType);
     });
 
     // SERVICE_ERROR handler — 프로세스 spawn/close 에러 (CLI 이벤트가 아닌 백엔드 자체 이벤트)
@@ -1948,9 +2037,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
   // Cleanup dev mode timers on unmount
   useEffect(() => {
     return () => {
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
+      cancelScheduledFlush();
       if (devModeTimeoutRef.current) {
         clearTimeout(devModeTimeoutRef.current);
       }
@@ -1961,6 +2048,7 @@ export function useChatStream(options: UseChatStreamOptions): UseChatStreamRetur
   }, []);
 
   return {
+    promptSuggestion,
     messages,
     isStreaming,
     streamingMessageId,

@@ -88,7 +88,8 @@
         "unsupportedType": "不支援的檔案類型：{{type}}",
         "tooLarge": "檔案過大：{{size}}MB（上限 {{max}}MB）",
         "uploadFailed": "無法附加「{{name}}」",
-        "dropNotReadable": "無法讀取拖入的檔案。請改用 + 選單附加。"
+        "dropNotReadable": "無法讀取拖入的檔案。請改用 + 選單附加。",
+        "imageNotReadable": "無法讀取圖片。請將其另存為檔案，再透過 + 選單附加。"
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "上下文 {{used}} · 總大小將在下一次回覆後顯示",
       "remaining": "距離自動壓縮還剩 {{percent}}% 的上下文。",
       "clickToCompact": "點選以立即壓縮。",
+      "compactNow": "立即壓縮",
       "displayLabel": "徽章顯示",
       "displayPercent": "比例",
       "displayTokens": "Token",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "模式",
-      "toSwitch": "切換"
+      "toSwitch": "切換",
+      "default": "預設"
     },
     "modelTag": {
       "switchModel": "切換模型（{{hint}}）",
+      "switchModelNoHint": "切換模型",
       "setModelNotification": "已將模型設為 {{model}}"
     },
     "placeholder": {
       "queueMessage": "排入下一則訊息...",
       "hint": "@ 引用檔案，/ 命令，!! 插入提示詞，@@ 詢問其他工作階段，{{send}} 傳送",
       "steerMessage": "調整目前的工作...",
-      "followUp": "{{send}} 傳送，{{queue}} 加入佇列稍後傳送"
+      "followUp": "{{send}} 傳送，{{queue}} 加入佇列稍後傳送",
+      "followUpWhenQueue": "{{send}} 加入佇列稍後傳送，{{queue}} 引導目前執行",
+      "hintShort": "@ 引用檔案，/ 命令，!! 插入提示詞，@@ 詢問其他工作階段",
+      "queueKeyOnly": "{{key}} 加入佇列稍後傳送",
+      "steerKeyOnly": "{{key}} 引導目前執行"
     },
     "history": {
       "guard": "再按一次向上鍵瀏覽歷史記錄",
@@ -160,8 +168,9 @@
         "empty": "（空白）"
       }
     },
-    "renameSuggestion": {
-      "hint": "(按 Tab 補全)"
+    "inputSuggestion": {
+      "hint": "(按 Tab 補全)",
+      "accept": "採用"
     },
     "queuedMessages": {
       "remove": "從佇列中移除",
@@ -224,6 +233,7 @@
       "thinking": "思考",
       "verbose": "詳細",
       "setDefault": "將「{{mode}}」設為預設",
+      "defaultBadge": "預設",
       "defaultOffer": {
         "title": "要將「{{mode}}」設為預設檢視嗎？",
         "action": "設為預設",
@@ -267,6 +277,33 @@
         "hoursAgo": "{{count}} 小時前",
         "minutesAgo": "{{count}} 分鐘前",
         "justNow": "剛剛"
+      },
+      "projectAccount": {
+        "connected": "此專案現在使用 {{name}}",
+        "pin": "加入此專案並使用",
+        "unpin": "從此專案移除",
+        "dialog": {
+          "intro": "只需登入一次。列出該帳戶的所有專案共用此登入，全域登入維持不變。",
+          "start": "登入",
+          "waiting": "正在等待登入",
+          "mismatch": "瀏覽器登入的是 {{signedIn}}，不是 {{account}}。請在 claude.ai 切換帳戶後再試一次。",
+          "failed": "無法登入。",
+          "connectionLost": "連線已中斷，請再試一次。"
+        },
+        "sectionProject": "此專案",
+        "sectionOthers": "其他帳戶",
+        "badgeApiKey": "API 金鑰",
+        "needsLogin": "需要登入",
+        "legacy": "專案帳戶的方式已變更。請將帳戶重新加入此專案並登入。",
+        "apiKey": {
+          "name": "名稱",
+          "key": "API 金鑰",
+          "save": "儲存",
+          "nameTaken": "此名稱已用於訂閱帳戶，請改用其他名稱。",
+          "invalidKey": "這不像是 Anthropic API 金鑰。",
+          "invalidName": "此名稱無法使用。",
+          "missing": "缺少金鑰"
+        }
       }
     },
     "sessionDropdown": {
@@ -459,6 +496,15 @@
     "loadingModels": "正在載入模型…",
     "setModelTo": "已將模型設為 {{model}}"
   },
+  "elicitation": {
+    "title": "{{server}} 需要你的輸入",
+    "submit": "提交",
+    "openLink": "開啟連結",
+    "decline": "拒絕",
+    "cancel": "取消",
+    "required": "此欄位為必填。",
+    "invalid": "請輸入有效的值。"
+  },
   "permissionBanner": {
     "card": {
       "question": "允許 Claude {{action}}嗎？",
@@ -473,6 +519,9 @@
       "deny": "拒絕",
       "alwaysAllow": "一律允許",
       "alwaysAllowHint": "不再針對此工具詢問",
+      "alwaysCovers": "「一律允許」適用於：",
+      "alwaysCoversSession": "「一律允許」在本次工作階段中有效，適用於：",
+      "everyUseOf": "{{tool}} 的每次使用",
       "allowOnce": "僅允許一次",
       "allowAndSwitchToAuto": "允許並切換至 Auto",
       "acceptEditsHint": "將此工作階段切換為接受編輯模式",
@@ -485,6 +534,22 @@
         "default": "本次工作階段允許所有 {{tool}}",
         "claudeFolder": "本次工作階段允許編輯此專案的 .claude 資料夾",
         "claudeUserFolder": "本次工作階段允許編輯 ~/.claude 資料夾"
+      },
+      "ruleScope": {
+        "all": "所有 {{tool}} 命令",
+        "custom": "自訂…",
+        "apply": "套用",
+        "change": "變更允許範圍",
+        "customHint": "* 代表任意文字。例如：{{example}}",
+        "confirmTitle": "要一律允許所有 {{tool}} 命令嗎？",
+        "confirmMessage": "刪除或修改檔案的命令之後也會直接執行，不再詢問。\n\n{{scope}}。可在「設定 > 權限」中刪除該規則。",
+        "confirmLabel": "允許"
+      },
+      "keptAllow": {
+        "toolInProject": "在此專案中允許所有 {{tool}}",
+        "rulesInProject": "在此專案中允許 {{rules}}",
+        "toolEverywhere": "在所有專案中允許所有 {{tool}}",
+        "rulesEverywhere": "在所有專案中允許 {{rules}}"
       },
       "sessionAllowHint": "在本次工作階段結束前不再詢問",
       "sessionAllowEditHint": "維持目前模式。在本次工作階段結束前不再詢問編輯",
@@ -502,6 +567,12 @@
     "yes": "是",
     "no": "否",
     "enableSessionOption": "啟用",
+    "alwaysLabel": {
+      "toolInProject": "是，在此專案中允許所有 {{tool}}",
+      "rulesInProject": "是，在此專案中允許 {{rules}}",
+      "toolEverywhere": "是，在所有專案中允許所有 {{tool}}",
+      "rulesEverywhere": "是，在所有專案中允許 {{rules}}"
+    },
     "allowMcpTool": "是否允許 {{tool}}？",
     "editWithFile": "是否對 {{file}} 執行此編輯？",
     "editNoFile": "是否執行此編輯？",
@@ -561,6 +632,10 @@
         "claudeSettings": "Claude 設定",
         "pluginSettings": "外掛設定"
       }
+    },
+    "registeredKey": {
+      "title": "伺服器拒絕了帳戶「{{name}}」的 API 金鑰",
+      "advice": "請檢查金鑰後以相同名稱重新新增，或切換到其他帳戶。"
     }
   },
   "diffCard": {
@@ -1302,10 +1377,11 @@
       "fetched": "已擷取",
       "searchedWeb": "已搜尋網路",
       "stoppedTask": "已停止工作",
-      "ranAgent": "已執行代理",
+      "ranAgent": "已執行子代理",
       "ranWorkflow": "已執行工作流程",
       "usedLabel": "已使用 {{label}}",
-      "ranAgents": "已執行 {{count}} 個代理",
+      "ranAgents": "已執行 {{count}} 個子代理",
+      "runningAgents": "正在執行 {{count}} 個子代理",
       "view_normal": "已切換到一般檢視",
       "view_thinking": "已切換到思考檢視",
       "view_verbose": "已切換到詳細檢視",
@@ -1322,6 +1398,7 @@
     "compact": {
       "title": "已壓縮的工作階段",
       "saved": "已壓縮的工作階段 · 節省 {{tokens}} 個 token",
+      "from": "已壓縮的工作階段 · 原有 {{tokens}} 個 token",
       "notices": "Claude Code 通知 {{count}} 則"
     },
     "userFooter": {
@@ -1331,6 +1408,23 @@
       "forkHint": "從這個時間點開始新的工作階段。目前的工作階段保持不變。",
       "rewindHint": "將此訊息及之後變更的檔案還原到這個時間點。對話保持不變。",
       "read": "已讀"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} 個子代理正在工作",
+      "subagents_one": "{{count}} 個子代理正在工作",
+      "subagents_other": "{{count}} 個子代理正在工作",
+      "shell": "{{count}} 個背景指令正在執行",
+      "shell_one": "{{count}} 個背景指令正在執行",
+      "shell_other": "{{count}} 個背景指令正在執行",
+      "workflow": "{{count}} 個背景工作流程正在執行",
+      "workflow_one": "{{count}} 個背景工作流程正在執行",
+      "workflow_other": "{{count}} 個背景工作流程正在執行",
+      "task": "{{count}} 個背景工作正在執行",
+      "task_one": "{{count}} 個背景工作正在執行",
+      "task_other": "{{count}} 個背景工作正在執行",
+      "finished": "{{count}} 個工作已完成",
+      "finished_one": "{{count}} 個工作已完成",
+      "finished_other": "{{count}} 個工作已完成"
     },
     "streaming": {
       "seconds": "{{seconds}} 秒",
@@ -1345,7 +1439,7 @@
         "fetching": "擷取中",
         "pageScript": "正在執行頁面指令碼",
         "command": "正在執行指令",
-        "agent": "正在執行代理"
+        "agent": "正在執行子代理"
       }
     }
   },

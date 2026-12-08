@@ -156,6 +156,10 @@
       "label": "Respetar .gitignore en el contexto del editor",
       "description": "Cuando está activado, el contenido de los archivos excluidos por .gitignore no se incluye en el contexto del editor — solo se envía la ruta del archivo."
     },
+    "promptSuggestions": {
+      "label": "Sugerencias de prompts",
+      "description": "Muestra una sugerencia de mensaje en el cuadro de texto después de que Claude responda. Las sugerencias consumen algo de tu uso.\nClave: promptSuggestionEnabled"
+    },
     "fileCheckpointing": {
       "label": "Puntos de control de archivos",
       "description": "Guarda una instantánea de los archivos antes de que Claude los edite, para que el retroceso de código pueda restaurarlos."
@@ -396,6 +400,10 @@
       "label": "Ocultar llamadas a herramientas",
       "description": "Oculta las tarjetas de los comandos y las lecturas. Los cambios de archivos, las preguntas y los planes siguen visibles."
     },
+    "inlineVisuals": {
+      "label": "Visualizaciones en el chat",
+      "description": "Permite que Claude genere visualizaciones interactivas, gráficos y diagramas directamente en la conversación."
+    },
     "transcriptViewMode": {
       "label": "Vista de transcripción",
       "description": "Los modos de vista controlan cuánto detalle aparece en la transcripción del chat.",
@@ -491,6 +499,10 @@
     "inUse": "En uso",
     "switch": "Cambiar",
     "removeAccount": "Eliminar cuenta",
+    "removeConfirmTitle": "¿Quitar esta cuenta?",
+    "removeConfirmMessage": "Se borrará el inicio de sesión guardado de {{account}} y se liberarán los proyectos que usan solo esta cuenta. No se puede deshacer.",
+    "more": "Más",
+    "pinned": "Este proyecto",
     "pool": {
       "sectionTitle": "Grupos de cuentas",
       "accountsSectionTitle": "Cuentas",
@@ -543,6 +555,22 @@
     "allowAllCommands": {
       "label": "Permitir todos los comandos en todas las sesiones",
       "description": "Cada sesión empieza con “Permitir todos los comandos en esta sesión” ya activado, así que los avisos de riesgo que envía el modelo se aprueban sin mostrar el panel de aprobación. Una sesión puede seguir desactivándolo para sí misma."
+    },
+    "allowedTools": {
+      "label": "Herramientas permitidas",
+      "description": "Aprueba los usos de herramientas de la lista sin pedir confirmación\nClave: permissions.allow",
+      "source": {
+        "userSettings": "Configuración de usuario (todos los proyectos)",
+        "projectSettings": "Configuración del proyecto",
+        "localSettings": "Configuración local del proyecto"
+      },
+      "empty": "Aún no hay reglas de permiso. «Permitir siempre» en una solicitud de permiso añade una aquí.",
+      "loading": "Cargando…",
+      "remove": "Quitar la aprobación de {{rule}}",
+      "confirmTitle": "¿Eliminar la regla de permiso?",
+      "confirmMessage": "Claude Code dejará de aplicar esta regla.",
+      "confirm": "Eliminar",
+      "unreadable": "No se pudo leer este archivo: {{reason}}"
     }
   },
   "about": {
@@ -681,6 +709,11 @@
       "label": "Modelo predeterminado",
       "description": "Modelo predeterminado para nuevas sesiones",
       "defaultRecommended": "Predeterminado (recomendado)",
+      "rotateModel": {
+        "label": "Atajo del siguiente modelo",
+        "description": "La tecla que cambia el chat al siguiente modelo.",
+        "off": "Desactivado"
+      },
       "syncToDefault": {
         "label": "Sincronizar los cambios de modelo con el valor predeterminado",
         "description": "Al cambiar de modelo, también actualiza el modelo predeterminado de la CLI para que las nuevas sesiones sigan usándolo — igual que /model en la CLI. Desactivado, el cambio solo se aplica a la sesión actual"
@@ -918,7 +951,43 @@
       "label": "Herramientas de desarrollo",
       "description": "Abre las DevTools del navegador integrado para el chat, en una ventana aparte. En Mac, también se abren con Cmd+Option+I.",
       "unavailable": "Disponible al ejecutarse dentro de un IDE. En un navegador, usa las propias herramientas de desarrollo de tu navegador.",
+      "blockedDialog": {
+        "title": "En este IDE no se pueden abrir ventanas de herramientas para desarrolladores",
+        "message": "Por un error del IDE de JetBrains, al abrir una ventana de herramientas para desarrolladores en este IDE de Windows se congelan todas las vistas JCEF, incluido el chat de Swttch.\nLas vistas congeladas solo vuelven después de cerrar el IDE por completo y abrirlo de nuevo.\nLa opción \"Open DevTools\" del menú contextual, activada desde el Registry, las congela de la misma forma.",
+        "close": "Cerrar",
+        "openInBrowser": "Abrir en el navegador",
+        "issueLink": "Ver la incidencia de JetBrains",
+        "inspectTitle": "Inspeccionar desde Chrome la pantalla de Swttch dentro del IDE (no se congela nada)",
+        "steps": {
+          "openRegistry": "Pulsa Ctrl+Shift+A, busca `Registry` y abre \"Registry…\".",
+          "setPort": "Cambia `ide.browser.jcef.debug.port` a `9222` y reinicia el IDE.",
+          "openChrome": "Escribe `chrome://inspect/#devices` en la barra de direcciones de Chrome.",
+          "inspect": "En la lista bajo \"localhost:9222\", haz clic en \"inspect\" en la pantalla de Swttch.",
+          "restore": "Al terminar, vuelve a poner el valor en `-1` y reinicia el IDE. Mientras el puerto esté abierto, otros programas de este equipo también pueden conectarse a las pantallas del IDE."
+        },
+        "browserNote": "Para echar un vistazo rápido sin configurar nada, puedes abrir de nuevo la pantalla de Swttch en tu navegador. Los errores que ya ocurrieron no aparecen en la pantalla nueva."
+      },
       "action": "Abrir"
+    },
+    "commitMessage": {
+      "sectionTitle": "Mensaje de commit",
+      "unavailable": "Disponible cuando hay un IDE conectado.",
+      "instructions": {
+        "label": "Instrucciones adicionales",
+        "description": "Tus propias reglas para «Generate Commit Message» en la ventana Commit del IDE. Tienen prioridad sobre las reglas integradas.",
+        "placeholder": "p. ej.: Empieza cada mensaje de commit con el número del ticket."
+      },
+      "useClaudeMd": {
+        "label": "Seguir CLAUDE.md",
+        "description": "Seguir también tus archivos CLAUDE.md al escribir el mensaje. Puede consumir muchos más tokens."
+      },
+      "shortcut": {
+        "label": "Atajo de teclado",
+        "description": "Con la ventana Commit abierta, inicia \"Generate Commit Message\" y lo detiene al pulsarlo de nuevo. Se guarda en el mapa de teclas del IDE, para todos los proyectos.",
+        "remove": "Quitar",
+        "conflicts": "También asignado a: {{actions}}",
+        "failed": "No se pudo guardar el atajo."
+      }
     }
   }
 }

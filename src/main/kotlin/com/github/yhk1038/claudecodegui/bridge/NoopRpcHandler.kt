@@ -24,6 +24,7 @@ object NoopRpcHandler : NodeProcessManager.RpcHandler {
         toolUseId: String?,
         sessionId: String?,
         controlRequestId: String?,
+        sessionAllowHolds: Boolean,
     ) {}
     override suspend fun applyDiff(filePath: String, newContent: String, toolUseId: String?): Boolean = false
     override suspend fun rejectDiff(toolUseId: String?) {}
@@ -55,9 +56,11 @@ object NoopRpcHandler : NodeProcessManager.RpcHandler {
         newContent: String,
     ) {}
 
-    override suspend fun openDevTools() {}
+    override suspend fun openDevTools(panelId: String?, viewId: String?) {}
+    override suspend fun getDevToolsAvailable(panelId: String?, viewId: String?): Boolean = false
     override suspend fun openUrl(url: String) {}
-    override suspend fun pickFiles(mode: String, multiple: Boolean): List<String> = emptyList()
+    override suspend fun pickFiles(mode: String, multiple: Boolean, systemDialogAvailable: Boolean): List<String> =
+        emptyList()
     override suspend fun saveFile(suggestedName: String, contents: String): String? = null
     override suspend fun updatePlugin() {}
     override suspend fun requiresRestart(): Boolean = false

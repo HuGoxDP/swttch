@@ -6,6 +6,7 @@ import { Claude } from '../claude';
 import { desktopSyncSettingChanged } from '../features/desktopSync';
 import { MessageType } from '../../shared';
 import { applyDebugLogging } from '../features/debugLogging';
+import { applyDefaultViewChange } from '../features/currentChatScreen';
 
 export async function saveSettingsHandler(
   connectionId: string,
@@ -40,6 +41,12 @@ export async function saveSettingsHandler(
     pushable.pushHostModeForProject?.(value, scope === 'project' ? workingDir : undefined);
   }
 
+  // A project that drops its own hostMode (reset to global) sends null: no value to carry, so ask for a re-push.
+  if (result.status === 'ok' && key === 'hostMode' && value === null && scope === 'project' && workingDir) {
+    (bridge as Bridge & { refreshHostModeForProject?: (projectPath: string) => void })
+      .refreshHostModeForProject?.(workingDir);
+  }
+
   // "Debug Mode" is one switch kept equal in the backend, the host and the page
   // (issue #723). Process-wide, so only the global value moves it.
   if (result.status === 'ok' && key === 'debugMode' && typeof value === 'boolean' && scope === 'global') {
@@ -55,6 +62,8 @@ export async function saveSettingsHandler(
   if (result.status === 'ok') {
     const { settings, overrides } = await readMergedSettings(workingDir);
     connections.broadcastToAll(MessageType.SETTINGS_CHANGED, { settings, overrides });
+    // A change of the default view applies to the chat screen the user was on last, whatever view it is in (#777).
+    await applyDefaultViewChange(connections);
   }
 
   connections.sendTo(connectionId, MessageType.ACK, {

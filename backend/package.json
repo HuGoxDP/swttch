@@ -1,7 +1,7 @@
 {
   "name": "claude-code-backend",
   "private": true,
-  "version": "0.38.5",
+  "version": "0.39.4",
   "type": "module",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@homebridge/node-pty-prebuilt-multiarch": "^0.15.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "bowser": "^2.14.1",
     "https-proxy-agent": "^9.1.0",

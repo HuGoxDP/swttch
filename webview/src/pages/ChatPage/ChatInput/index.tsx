@@ -59,6 +59,7 @@ import { useSettings } from '@/contexts/SettingsContext';
 import { displayShortcut } from '@/utils/shortcut';
 import type { PromptCategory, ScopedPrompt } from '@/types/prompt';
 import { useEffort } from '@/hooks/useEffort';
+import { followUpPlaceholder } from './followUpPlaceholder';
 import { useMention } from './hooks/useMention';
 import { usePromptLibrary } from './hooks/usePromptLibrary';
 import { useAgentMention, type AgentRecipient } from './hooks/useAgentMention';
@@ -77,7 +78,8 @@ import {
   type InsertPromptDetail,
 } from '@/commandPalette/sections/context/items';
 import { replaceRangeWithText } from './RichInput/replaceRangeWithText';
-import { renameSuggestion } from './renameSuggestion';
+import { AcceptSuggestionButton } from './suggestion/AcceptSuggestionButton';
+import { useChatInputSuggestions } from './suggestion/useChatInputSuggestions';
 import { typedKeys } from '@/commandPalette/typedKeys';
 import {
   wrapChipForTranscript,
@@ -88,7 +90,6 @@ import {
   composerBindings,
   composerKeyAction,
   sendKeyLabel,
-  invertKeyLabel,
   ComposerKeyAction,
 } from '@/utils/composerShortcut';
 import { FollowUpBehavior, SessionActivity, resolveFollowUpBehavior } from '@/shared';
@@ -102,7 +103,6 @@ import { composerDraftStore } from './draft/composerDraftStore';
 import { attachmentsOf, contentOfComposer, elementsOf } from './draft/composerContent';
 import { useLocation } from 'react-router-dom';
 import type { ComposerContent } from '@/shared';
-import { basename } from './basename';
 import {
   findChipRange,
   caretAfterArrow,
@@ -155,7 +155,7 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
   // question must read the same here as it does inside the library.
   const { t: tCommon } = useTranslation('common');
   const { textareaRef } = useChatInputFocus();
-  const { currentSessionId, currentSession, sessionState, workingDirectory, inputMode: mode, cycleInputMode: cycleMode, setInputMode, availableModes, autoFallbackNotice, dismissAutoFallback } = useSessionContext();
+  const { currentSessionId, sessionState, workingDirectory, inputMode: mode, cycleInputMode: cycleMode, setInputMode, availableModes, autoFallbackNotice, dismissAutoFallback } = useSessionContext();
   const chatStream = useChatStreamContext();
   const onboarding = useOnboarding();
   const { handleSubmit: onSubmit, isStreaming, stop: onStop, queuedMessages, cancelQueuedMessage, mergeQueuedMessages, moveQueuedMessage, steerQueuedMessage } = chatStream;
@@ -218,7 +218,8 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
     handlePaste,
     handleDrop,
     setIsDragOver,
-  } = useAttachments();
+    addNativeDropEntries,
+  } = useAttachments({ workingDirectory });
   const pasteFromHost = useHostClipboardPaste({ workingDirectory, addImageAttachment });
 
   const {
@@ -228,13 +229,7 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
   // useCtrlEnterToSend + focusInputOnEditorContext migrated to the app settings.
   const { settings: appSettings } = useSettings();
   // While a turn runs, every view names both keys, as the desktop app does.
-  // The desktop app draws the Enter key as the return symbol ("↵", "⌘↵") rather than spelling it out.
-  const returnSymbol = (label: string) => label.replace(/Enter/g, '↵');
-  const queueKey = invertKeyLabel(appSettings);
-  const followUpKeys =
-    queueKey !== ''
-      ? t('chatInput.placeholder.followUp', { send: returnSymbol(sendKeyLabel(appSettings)), queue: returnSymbol(queueKey) })
-      : null;
+  const followUpKeys = followUpPlaceholder(t, appSettings)?.full ?? null;
 
   const { cycle: cycleEffort } = useEffort();
   const [showModelSwitch, setShowModelSwitch] = useState(false);
@@ -296,16 +291,9 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
     return subscribe(MessageType.NATIVE_DROP_ENTRIES, (message) => {
       const entries = (message.payload?.entries as NativeDropEntry[] | undefined) ?? [];
       if (entries.length > 0) lastNativeEntriesAt.current = Date.now();
-      for (const entry of entries) {
-        if (!entry.path) continue;
-        if (entry.type === 'folder') {
-          addFolderAttachment(entry.path, basename(entry.path));
-        } else {
-          addFileAttachment(entry.path, basename(entry.path));
-        }
-      }
+      void addNativeDropEntries(entries);
     });
-  }, [subscribe, addFileAttachment, addFolderAttachment]);
+  }, [subscribe, addNativeDropEntries]);
 
   // The IDE saw a drop but could not read any file out of it. Say so: the drop would
   // otherwise end with no chip and no message, and nothing tells the person why.
@@ -1034,9 +1022,14 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
     agentMention.detectAgent(newValue, caret);
   }, [onChange, palette, mention, promptLibrary, agentMention, textareaRef]);
 
-  // Right after `/rename ` the session's current title is previewed after the
-  // caret, the way unsettled dictation is, and Tab turns it into real text.
-  const renameGhost = renameSuggestion(value, currentSession?.title);
+  // Text features offer to type: the title after `/rename `, the next prompt the CLI guessed.
+  const suggestions = useChatInputSuggestions({
+    value,
+    onChange,
+    textareaRef,
+    suspended: disabled || dictation.isRecording,
+  });
+  const offersAcceptButton = suggestions.ghost !== null && suggestions.touch;
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
     // Feed the IME truth: keyCode 229 means the IME is still processing this
@@ -1053,16 +1046,9 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
       && getCaretOffset(editor) === (editor.textContent ?? '').length;
     typedKeys.noteKeyDown(e.nativeEvent, caretAtEnd);
 
-    // Accept the previewed title. Ahead of every panel below because the slash
-    // panel is still open on `/rename ` and would claim Tab to pick a command.
-    // Written through the browser's editing pipeline so one undo takes it back.
-    if (renameGhost && e.key === 'Tab' && !e.shiftKey && !(ime.isComposing() || e.nativeEvent.isComposing)) {
-      e.preventDefault();
-      const el = textareaRef.current;
-      if (el && replaceRangeWithText(el, value.length, value.length, renameGhost)) return;
-      onChange(value + renameGhost);
-      return;
-    }
+    // Ahead of every panel below: the slash panel is still open on `/rename ` and would
+    // claim Tab to pick a command.
+    if (suggestions.handleKeyDown(e)) return;
 
     // 받아쓰기 토글은 여기서 처리하지 않는다. useGlobalShortcut이 window의
     // capture 단계에서 먼저 가로채므로, 포커스가 어디에 있든 동작한다.
@@ -1211,7 +1197,7 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
       // Land on the edge the walk goes on from, so the same arrow keeps stepping through the sends.
       setCaretRequest({ at: up ? 'start' : 'end' });
     }
-  }, [disabled, value, attachments.length, submitComposer, onSubmit, navigateUp, navigateDown, disarmGuard, showSlot, onChange, palette, mention, promptLibrary, cycleMode, clearAttachments, mode, appSettings.useCtrlEnterToSend, appSettings.composerSendShortcut, appSettings.composerSendShortcutCustom, appSettings.composerNewlineShortcut, appSettings.composerNewlineShortcutCustom, ime, handleRichChange, textareaRef, renameGhost]);
+  }, [disabled, value, attachments.length, submitComposer, onSubmit, navigateUp, navigateDown, disarmGuard, showSlot, onChange, palette, mention, promptLibrary, cycleMode, clearAttachments, mode, appSettings.useCtrlEnterToSend, appSettings.composerSendShortcut, appSettings.composerSendShortcutCustom, appSettings.composerNewlineShortcut, appSettings.composerNewlineShortcutCustom, ime, handleRichChange, textareaRef, suggestions.handleKeyDown]);
 
   // Wrap the attachment paste handler so files keep their dedicated path while
   // text goes through the browser's own editing pipeline.
@@ -1615,10 +1601,20 @@ export function ChatInput({ cardWaiting = false, onQuestionReplied }: ChatInputP
             ariaLabel={t('chatInput.ariaLabel')}
             highlightTokens={recipient ? [...pathTokens, recipient.token] : pathTokens}
             interimRange={dictation.interimRange}
-            ghostText={renameGhost}
-            ghostHint={renameGhost ? t('chatInput.renameSuggestion.hint') : null}
+            ghostText={suggestions.ghost}
+            ghostHint={suggestions.ghost && !suggestions.touch ? t('chatInput.inputSuggestion.hint') : null}
+            // The text keeps clear of both buttons that float at its end.
+            className={offersAcceptButton && voiceEnabled ? '!pe-[4.75rem]' : undefined}
           />
           </div>
+          {offersAcceptButton && (
+            <AcceptSuggestionButton
+              onAccept={() => { suggestions.accept(); }}
+              className={`absolute top-1/2 -translate-y-1/2 z-20 flex items-center justify-center w-[26px] h-[26px] rounded-[5px] border-none bg-transparent text-text-tertiary hover:text-text-secondary cursor-pointer ${
+                voiceEnabled ? 'end-[2.375rem]' : 'end-2'
+              }`}
+            />
+          )}
           {voiceEnabled && (
             <MicButton
               state={dictation.state}

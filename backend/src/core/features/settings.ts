@@ -11,8 +11,10 @@ import {
   COMPOSER_SEND_SHORTCUTS,
   COMPOSER_NEWLINE_SHORTCUTS,
   FOLLOW_UP_BEHAVIORS,
+  ROTATE_MODEL_SHORTCUTS,
   ContextBadgeDisplay,
   CONTEXT_BADGE_DISPLAYS,
+  COMMIT_MESSAGE_INSTRUCTIONS_MAX_LENGTH,
 } from '../../shared';
 import { ideSharedDir } from '../../config/ccg-home';
 
@@ -100,6 +102,7 @@ const DEFAULT_SETTINGS: Record<string, unknown> = {
   chatLatestPages: 5,
   chatHistoryPages: 5,
   hideToolCalls: false,
+  inlineVisuals: true,
   transcriptViewMode: 'normal',
   transcriptViewModeBySession: {},
   runViewPlacement: null,
@@ -116,6 +119,8 @@ const DEFAULT_SETTINGS: Record<string, unknown> = {
   composerNewlineShortcut: null,
   composerNewlineShortcutCustom: null,
   composerFollowUpBehavior: null,
+  rotateModelShortcut: null,
+  rotateModelShortcutCustom: null,
   contextBadgeDisplay: ContextBadgeDisplay.PERCENT,
   notificationBanner: null,
   notificationSound: null,
@@ -131,6 +136,12 @@ const DEFAULT_SETTINGS: Record<string, unknown> = {
   allowAllCommandsByDefault: false,
   attachEditorContext: true,
   autoOpenDiffOnPermission: true,
+  // The Commit window's "Generate commit message" button (#763). null = no instructions of the
+  // user's own. GUI-only: the CLI has no setting for the style of a commit message.
+  commitMessageInstructions: null,
+  // Whether the CLI that writes the message loads the CLAUDE.md files. Off by default: it costs
+  // far more input tokens than the message needs on its own.
+  commitMessageUseClaudeMd: false,
   diffSurface: DiffSurface.IDE,
   browserDiffPresentation: BrowserDiffPresentation.NEW_TAB,
   // Whether switching the model (dropdown or the rotate shortcut) also writes the
@@ -202,8 +213,9 @@ const COMMENT_MAP: Record<string, string> = {
   chatLatestPages: '항상 메모리에 두는 가장 최근 페이지 수. 2~20',
   chatHistoryPages: '과거를 볼 때 메모리에 두는 페이지 수. 스크롤을 따라 이동한다. 2~20',
   hideToolCalls: '명령 실행·조회처럼 과정에 해당하는 도구 카드를 채팅에서 숨긴다(CLI의 focus view와 같은 자리). 파일 변경(Edit/Write)과 질문·계획처럼 사용자를 향한 것은 계속 보인다',
+  inlineVisuals: 'Claude가 답변 중간에 그림(도표, 차트, 목업, 작은 대화형 화면)을 그릴 수 있게 한다. 켜 두면 CLI를 띄울 때 visualize 도구(show_widget, read_me)를 주고, 그 도구 설명이 컨텍스트를 조금 차지한다. 다음에 시작하는 CLI부터 적용된다',
   transcriptViewMode: '채팅 보기 방식: "normal" | "thinking" | "verbose" | "classic". 비어 있으면(null) normal. classic은 이전 버전 채팅 UI이고, 나머지 셋은 데스크탑 앱의 Transcript view와 같으며 사용자 말풍선을 오른쪽에 두고 접기·상단 고정을 없앤다',
-  transcriptViewModeBySession: '헤더 메뉴에서 세션마다 고른 보기 방식. { 세션id: "normal" | "thinking" | "verbose" | "classic" }. 항목이 없는 세션은 transcriptViewMode를 따른다',
+  transcriptViewModeBySession: '더 이상 읽지 않는 옛 값. 세션별 보기는 설정이 아니라 entities의 session_views 표에 둔다. 이 파일을 다시 쓸 때 이전 버전이 읽는 값이 지워지지 않도록 키만 남겨 둔다',
   runViewPlacement: '백그라운드 작업의 실행 화면이 열리는 자리: "side"(채팅 옆 패널) | "center"(채팅 위 창) | "page" | "tab". 보기 옵션 메뉴의 핀으로 프로젝트마다 고정한다. null이면 고정 없음(채팅 옆 패널)',
   includeNestedSessions: '세션 목록에 하위 작업 디렉터리의 세션까지 포함. false면 현재 디렉터리의 세션만',
   uiDirection: 'UI 미러링(레이아웃 방향): "ltr" | "rtl"',
@@ -216,6 +228,8 @@ const COMMENT_MAP: Record<string, string> = {
   composerNewlineShortcut: '줄을 바꾸는 키: "shiftEnter" | "enter" | "custom". null이면 useCtrlEnterToSend를 따른다',
   composerNewlineShortcutCustom: 'composerNewlineShortcut이 "custom"일 때 쓰는 조합(저장형, 예: "Shift+Enter")',
   composerFollowUpBehavior: '턴이 도는 중에 보낸 메시지의 처리: "steer"(CLI에 바로 전달하고 CLI가 다음 입력 지점에서 집는다. 터미널 CLI와 같다) | "queue"(턴이 끝날 때까지 백엔드가 쥐고 있다가 보낸다). null이면 steer',
+  rotateModelShortcut: '다음 모델로 바꾸는 키: "default"(맥 Cmd+Shift+., 그 밖 Ctrl+Shift+.) | "custom" | "off"(아무 키도 받지 않는다). null이면 default',
+  rotateModelShortcutCustom: 'rotateModelShortcut이 "custom"일 때 쓰는 조합(저장형, 예: "Alt+M")',
   notificationBanner: '세션이 턴을 마치거나 확인을 기다릴 때, 그 세션을 보고 있지 않으면 화면에 알림 배너를 띄울지. null은 아직 묻지 않았다는 뜻이며, 첫 알림에서 운영체제 권한을 요청하고 그 결과가 여기 기록된다. 알림음은 이 설정과 무관하게 울린다(알림음은 별도 설정)',
   notificationSound: '세션이 턴을 마치거나 확인을 기다릴 때 낼 소리의 id(LIST_SYSTEM_SOUNDS가 돌려주는 값, 예: "Glass"). null이면 소리를 내지 않는다. 배너와 무관하게 실행된다. 값은 소리를 낼 때마다 여기서 읽으므로 설정을 바꾸면 그 다음 턴부터 바로 적용된다',
   notificationSoundVolume: '알림음의 음량(1~10, 미설정 시 5). 한 눈금의 절대 크기는 운영체제마다 다르다 — 맥은 1이 원음이고 10이 원음의 10배(afplay 게인), 윈도우와 리눅스는 증폭이 안 되므로 10이 원음이고 1이 그 10분의 1이다',
@@ -226,6 +240,8 @@ const COMMENT_MAP: Record<string, string> = {
   allowAllCommandsByDefault: 'Sponsor-only. Whether every session starts with "Allow all command in this session" already on, so the GUI answers the CLI safety prompts itself. Off by default; a session can still turn it off for itself',
   attachEditorContext: '세션 시작 시 에디터 컨텍스트 칩을 활성 상태로 둘지. false면 칩은 뜨되 비활성으로 시작(세션 중 클릭 변경은 저장되지 않음)',
   autoOpenDiffOnPermission: '파일 편집 권한을 물을 때 diff를 저절로 열지. false면 승인 패널만 뜨고, 프롬프트의 파일명을 눌렀을 때만 diff가 열린다(변경 내용은 어느 쪽이든 보관되므로 나중에 눌러도 볼 수 있다)',
+  commitMessageInstructions: 'IDE의 Commit 창에서 커밋 메시지를 만들 때 덧붙이는 사용자의 지시문(최대 8000자). null이면 없음',
+  commitMessageUseClaudeMd: '커밋 메시지를 만들 때 CLAUDE.md를 읽을지. true면 입력 토큰이 크게 늘 수 있다',
   contextBadgeDisplay: '입력창 아래 컨텍스트 배지가 링 옆에 쓰는 숫자: "percent"(사용 비율) | "tokens"(사용 토큰 수) | "none"(링만). 마우스를 올렸을 때 나오는 설명에는 어느 쪽이든 토큰 수와 비율이 함께 나온다',
   diffSurface: '파일 편집 권한을 물을 때 변경 내용을 어디에 그릴지: "ide"(IDE 자체 diff 뷰어) | "built-in"(우리 diff 페이지). IDE 없이 실행 중이면 항상 "built-in"으로 동작한다',
   browserDiffPresentation: '브라우저에서 우리 diff 페이지를 어떻게 띄울지: "new-tab"(새 브라우저 탭) | "overlay"(현재 세션 위 모달). IDE에서는 에디터 탭으로 뜨므로 이 값과 무관하다',
@@ -525,6 +541,16 @@ function validateSetting(key: string, value: unknown): string | null {
         return `${key} must be a string or null`;
       }
       break;
+    case 'rotateModelShortcut':
+      if (value !== null && !ROTATE_MODEL_SHORTCUTS.includes(value as string)) {
+        return `rotateModelShortcut must be null or one of ${ROTATE_MODEL_SHORTCUTS.map((s) => `"${s}"`).join(', ')}`;
+      }
+      break;
+    case 'rotateModelShortcutCustom':
+      if (value !== null && typeof value !== 'string') {
+        return `${key} must be a string or null`;
+      }
+      break;
     case 'composerFollowUpBehavior':
       if (value !== null && !FOLLOW_UP_BEHAVIORS.includes(value as string)) {
         return `composerFollowUpBehavior must be null or one of ${FOLLOW_UP_BEHAVIORS.map((s) => `"${s}"`).join(', ')}`;
@@ -578,6 +604,7 @@ function validateSetting(key: string, value: unknown): string | null {
     case 'chatWindowing':
     case 'autoOpenDiffOnPermission':
     case 'hideToolCalls':
+    case 'inlineVisuals':
     case 'includeNestedSessions':
     case 'softWrap':
       if (typeof value !== 'boolean') {
@@ -721,11 +748,17 @@ function validateSetting(key: string, value: unknown): string | null {
     case 'sessionListDragDrop':
     case 'allowAllCommandsByDefault':
     case 'attachEditorContext':
+    case 'commitMessageUseClaudeMd':
     case 'syncModelToDefault':
     case 'generateSessionTitles':
     case 'sessionTitleFromLastPrompt':
       if (typeof value !== 'boolean') {
         return `${key} must be a boolean`;
+      }
+      break;
+    case 'commitMessageInstructions':
+      if (value !== null && (typeof value !== 'string' || value.length > COMMIT_MESSAGE_INSTRUCTIONS_MAX_LENGTH)) {
+        return `commitMessageInstructions must be null or a string of at most ${COMMIT_MESSAGE_INSTRUCTIONS_MAX_LENGTH} characters`;
       }
       break;
     // Legacy: null clears it once the value has moved to `diffSurface`. Rejecting

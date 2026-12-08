@@ -38,6 +38,8 @@ const mockBridge = {
   connectionStatus: 'connected' as const,
 };
 
+const noProjectList = { accounts: { entries: [], selected: null }, workingDirectory: '/test' };
+vi.mock('@/hooks/queries/useProjectAccount', () => ({ useProjectAccount: () => noProjectList }));
 vi.mock('../contexts/BridgeContext', () => ({
   useBridgeContext: () => mockBridge,
   BridgeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -82,6 +84,8 @@ vi.mock('../contexts/SessionContext', () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+// The provider reads the model list through this hook (#789); these tests do not exercise models.
+vi.mock('../hooks/useModelCatalog', () => ({ useModelCatalog: () => [] }));
 vi.mock('../contexts/CliConfigContext', () => ({
   useCliConfig: () => ({ controlResponse: null, isLoading: false, refresh: vi.fn() }),
   CliConfigProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,

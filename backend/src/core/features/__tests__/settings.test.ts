@@ -136,6 +136,29 @@ describe('settings', () => {
       }
     });
 
+    // #763: the commit message settings.
+    it('takes commit message instructions as null or a string of at most 8000 characters', async () => {
+      for (const bad of ['x'.repeat(8_001), 1, true, []]) {
+        const result = await saveSettingToFile('commitMessageInstructions', bad);
+        expect(result.status).toBe('error');
+        expect(result.error).toContain('commitMessageInstructions must be null or a string');
+      }
+      for (const good of [null, '', 'Start with the ticket.\nNo body.', 'x'.repeat(8_000)]) {
+        expect((await saveSettingToFile('commitMessageInstructions', good)).status).toBe('ok');
+      }
+    });
+
+    it('takes a boolean for commitMessageUseClaudeMd and nothing else', async () => {
+      for (const bad of ['yes', 1, null]) {
+        const result = await saveSettingToFile('commitMessageUseClaudeMd', bad);
+        expect(result.status).toBe('error');
+        expect(result.error).toContain('commitMessageUseClaudeMd must be a boolean');
+      }
+      for (const good of [true, false]) {
+        expect((await saveSettingToFile('commitMessageUseClaudeMd', good)).status).toBe('ok');
+      }
+    });
+
     it('rejects a page count outside 2..20 and accepts the ends', async () => {
       for (const key of ['chatLatestPages', 'chatHistoryPages']) {
         for (const bad of [1, 21, 2.5]) {
@@ -575,6 +598,20 @@ describe('settings', () => {
       }
     });
 
+    it('should accept the next-model key modes, null, and nothing else (#796)', async () => {
+      for (const mode of ['default', 'custom', 'off']) {
+        expect((await saveSettingToFile('rotateModelShortcut', mode)).status).toBe('ok');
+      }
+      expect((await saveSettingToFile('rotateModelShortcut', null)).status).toBe('ok');
+      expect((await saveSettingToFile('rotateModelShortcutCustom', 'Alt+M')).status).toBe('ok');
+      expect((await saveSettingToFile('rotateModelShortcutCustom', null)).status).toBe('ok');
+
+      const bad = await saveSettingToFile('rotateModelShortcut', 'sometimes');
+      expect(bad.status).toBe('error');
+      expect(bad.error).toContain('must be null or one of');
+      expect((await saveSettingToFile('rotateModelShortcutCustom', 42)).status).toBe('error');
+    });
+
     it('should accept the follow-up behaviours, null, and nothing else', async () => {
       for (const mode of ['queue', 'steer']) {
         expect((await saveSettingToFile('composerFollowUpBehavior', mode)).status).toBe('ok');
@@ -866,6 +903,7 @@ describe('settings', () => {
         chatLatestPages: 5,
         chatHistoryPages: 5,
         hideToolCalls: false,
+        inlineVisuals: true,
         transcriptViewMode: 'normal',
         transcriptViewModeBySession: {},
         runViewPlacement: null,
@@ -880,6 +918,8 @@ describe('settings', () => {
         composerNewlineShortcut: null,
         composerNewlineShortcutCustom: null,
         composerFollowUpBehavior: null,
+        rotateModelShortcut: null,
+        rotateModelShortcutCustom: null,
         contextBadgeDisplay: "percent",
         notificationBanner: null,
         notificationSound: null,
@@ -891,6 +931,8 @@ describe('settings', () => {
         allowAllCommandsByDefault: false,
         attachEditorContext: true,
         autoOpenDiffOnPermission: true,
+        commitMessageInstructions: null,
+        commitMessageUseClaudeMd: false,
         diffSurface: DiffSurface.IDE,
         browserDiffPresentation: BrowserDiffPresentation.NEW_TAB,
         ultracode: null,
@@ -1026,6 +1068,7 @@ export default {
         chatLatestPages: 5,
         chatHistoryPages: 5,
         hideToolCalls: false,
+        inlineVisuals: true,
         transcriptViewMode: 'normal',
         transcriptViewModeBySession: {},
         runViewPlacement: null,
@@ -1040,6 +1083,8 @@ export default {
         composerNewlineShortcut: null,
         composerNewlineShortcutCustom: null,
         composerFollowUpBehavior: null,
+        rotateModelShortcut: null,
+        rotateModelShortcutCustom: null,
         contextBadgeDisplay: "percent",
         notificationBanner: null,
         notificationSound: null,
@@ -1051,6 +1096,8 @@ export default {
         allowAllCommandsByDefault: false,
         attachEditorContext: true,
         autoOpenDiffOnPermission: true,
+        commitMessageInstructions: null,
+        commitMessageUseClaudeMd: false,
         diffSurface: DiffSurface.IDE,
         browserDiffPresentation: BrowserDiffPresentation.NEW_TAB,
         ultracode: null,

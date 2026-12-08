@@ -1,4 +1,5 @@
 export * from './account';
+export * from './elicitation';
 export * from './active-session';
 export * from './announcement';
 export * from './cli-update';
@@ -21,6 +22,7 @@ export * from './hunk';
 export * from './working-dir-path';
 export * from './mergeEdits';
 export * from './permission-rules';
+export * from './transcript-view';
 export * from './queued-message';
 export * from './queued-prompts';
 export * from './session-asset';
@@ -37,3 +39,4 @@ export * from './session-brief';
 export * from './user-send';
 export * from './page-entry';
 export * from './composer-draft';
+export * from './commit-message';

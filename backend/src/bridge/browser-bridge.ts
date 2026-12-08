@@ -1,12 +1,15 @@
 import type { HostClipboardContents } from '../core/types';
+import type { CommitMessageShortcut } from '../shared';
 import { execFile, spawn } from 'child_process';
 import { writeFile } from 'fs/promises';
 import { dirname } from 'path';
 import type { Bridge } from './bridge-interface';
+import { pickWithSystemDialog, saveWithSystemDialog } from './system-file-dialog';
+import { insideWsl, windowsProgram } from './wsl-windows';
 import { readMergedSettings } from '../core/features/settings';
 import { isBackendDebugOn, setBackendDebugFloor } from '../core/features/debugLogging';
 import { Claude } from '../core/claude';
-import { assertPowerShellUsable, isPowerShellUsable } from '../core/win-job';
+import { isPowerShellUsable } from '../core/win-job';
 import { detectInstalledEditors } from '../core/features/detectEditors';
 import { resolveOpenAtLine } from '../core/features/appDetection/openAtLine';
 import {
@@ -80,7 +83,9 @@ export class BrowserBridge implements Bridge {
         }
         resolve();
       };
-      if (process.platform === 'darwin') {
+      if (insideWsl()) {
+        this.openInWindows(['/select,'], osPath, done);
+      } else if (process.platform === 'darwin') {
         execFile('open', ['-R', osPath], done);
       } else if (process.platform === 'win32') {
         // explorer exits 1 even when it showed the file, as for opening one.
@@ -149,7 +154,9 @@ export class BrowserBridge implements Bridge {
         }
         resolve();
       };
-      if (process.platform === 'darwin') {
+      if (insideWsl()) {
+        this.openInWindows([], target, done);
+      } else if (process.platform === 'darwin') {
         execFile('open', [target], done);
       } else if (process.platform === 'win32') {
         // 'explorer' avoids cmd's & / special-char parsing issues. It exits 1 even when
@@ -162,6 +169,22 @@ export class BrowserBridge implements Bridge {
       } else {
         execFile('xdg-open', [target], done);
       }
+    });
+  }
+
+  /** Hand a file (or an editor's URL) of a WSL distro to Windows Explorer. */
+  private openInWindows(flags: string[], target: string, done: (err: Error | null) => void): void {
+    const open = (spelled: string) => {
+      execFile(windowsProgram('explorer.exe'), [...flags, spelled], (err) => {
+        // explorer exits 1 even when it did what was asked.
+        const exitCode = (err as { code?: unknown } | null)?.code;
+        done(err && exitCode !== 1 ? err : null);
+      });
+    };
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) return open(target);
+    execFile('wslpath', ['-w', target], (err, stdout) => {
+      if (err) return done(err);
+      open(String(stdout).trim());
     });
   }
 
@@ -327,224 +350,23 @@ export class BrowserBridge implements Bridge {
     multiple?: boolean;
   }): Promise<{ paths: string[] }> {
     const { mode, multiple = true } = options;
-
-    if (process.platform === 'darwin') {
-      return this.pickFilesMacOS(mode, multiple);
-    } else if (process.platform === 'win32') {
-      return this.pickFilesWindows(mode, multiple);
-    } else {
-      return this.pickFilesLinux(mode, multiple);
-    }
-  }
-
-  private pickFilesMacOS(mode: string, multiple: boolean): Promise<{ paths: string[] }> {
-    return new Promise((resolve) => {
-      let script: string;
-      const multipleClause = multiple ? ' with multiple selections allowed' : '';
-
-      if (mode === 'folders') {
-        if (multiple) {
-          script = `
-            set chosen to choose folder with prompt "Select folders"${multipleClause}
-            set posixPaths to ""
-            repeat with f in chosen
-              set posixPaths to posixPaths & POSIX path of f & "\\n"
-            end repeat
-            return posixPaths
-          `;
-        } else {
-          script = `return POSIX path of (choose folder with prompt "Select a folder")`;
-        }
-      } else {
-        // mode === 'files' or 'both'
-        if (multiple) {
-          script = `
-            set chosen to choose file with prompt "Select files"${multipleClause}
-            set posixPaths to ""
-            repeat with f in chosen
-              set posixPaths to posixPaths & POSIX path of f & "\\n"
-            end repeat
-            return posixPaths
-          `;
-        } else {
-          script = `return POSIX path of (choose file with prompt "Select a file")`;
-        }
-      }
-
-      // osascript -e requires shell for proper AppleScript escaping
-      // but the script content is fully controlled (no user input in the script itself)
-      execFile('osascript', ['-e', script], (err, stdout) => {
-        if (err) {
-          // 사용자가 취소하면 에러가 발생 — 빈 배열 반환
-          console.error('[node-backend]', 'pickFiles cancelled or failed:', err.message);
-          resolve({ paths: [] });
-          return;
-        }
-
-        const paths = stdout.trim().split('\n').filter((p) => p.length > 0);
-        resolve({ paths });
-      });
-    });
-  }
-
-  private pickFilesWindows(mode: string, multiple: boolean): Promise<{ paths: string[] }> {
-    return new Promise((resolve, reject) => {
-      // Say why instead of answering as if the person had cancelled: an empty answer here
-      // reads as "you chose nothing", and the dialog they are waiting for never appears.
-      try {
-        assertPowerShellUsable('Choosing files');
-      } catch (err) {
-        reject(err);
-        return;
-      }
-      let script: string;
-
-      if (mode === 'folders') {
-        // FolderBrowserDialog — 단일 선택만 지원
-        script = `
-Add-Type -AssemblyName System.Windows.Forms
-$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-$dialog.Description = "Select a folder"
-if ($dialog.ShowDialog() -eq 'OK') {
-  Write-Output $dialog.SelectedPath
-}`;
-      } else {
-        // OpenFileDialog
-        script = `
-Add-Type -AssemblyName System.Windows.Forms
-$dialog = New-Object System.Windows.Forms.OpenFileDialog
-$dialog.Title = "Select files"
-$dialog.Filter = "All files (*.*)|*.*"
-${multiple ? '$dialog.Multiselect = $true' : ''}
-if ($dialog.ShowDialog() -eq 'OK') {
-  $dialog.FileNames | ForEach-Object { Write-Output $_ }
-}`;
-      }
-
-      // Use -Command with script passed as argument (no shell interpolation)
-      execFile('powershell', ['-NoProfile', '-Command', script], (err, stdout) => {
-        if (err) {
-          console.error('[node-backend]', 'pickFiles cancelled or failed:', err.message);
-          resolve({ paths: [] });
-          return;
-        }
-        const paths = stdout.trim().split('\r\n').filter((p) => p.length > 0);
-        resolve({ paths });
-      });
-    });
-  }
-
-  private pickFilesLinux(mode: string, multiple: boolean): Promise<{ paths: string[] }> {
-    return new Promise((resolve) => {
-      const args: string[] = ['--file-selection'];
-
-      if (mode === 'folders') {
-        args.push('--directory');
-        args.push('--title=Select folders');
-      } else {
-        args.push('--title=Select files');
-      }
-
-      if (multiple) {
-        args.push('--multiple');
-        args.push('--separator=\\n');
-      }
-
-      // Use execFile with array args instead of exec with string interpolation
-      execFile('zenity', args, (err, stdout) => {
-        if (err) {
-          // 사용자 취소 시 exit code 1
-          console.error('[node-backend]', 'pickFiles cancelled or failed:', err.message);
-          resolve({ paths: [] });
-          return;
-        }
-        const paths = stdout.trim().split('\n').filter((p) => p.length > 0);
-        resolve({ paths });
-      });
-    });
+    return pickWithSystemDialog(mode, multiple);
   }
 
   /**
-   * Ask where to write [contents] using the platform's own save dialog.
+   * Ask where to write [contents] using the operating system's own save window.
    *
-   * There is no IDE here to hand the job to, so this reaches for the same
-   * native dialogs pickFiles does. The dialog only names a path; the write is
-   * ours either way, which keeps the file identical to the one JetBrains mode
-   * produces.
+   * The window only names a path; the write is ours either way, which keeps the file identical
+   * to the one JetBrains mode produces.
    */
   async saveFile(options: {
     suggestedName: string;
     contents: string;
   }): Promise<{ path: string | null }> {
-    const path = await this.askForSavePath(options.suggestedName);
+    const path = await saveWithSystemDialog(options.suggestedName);
     if (path === null) return { path: null };
     await writeFile(path, options.contents, 'utf-8');
     return { path };
-  }
-
-  private askForSavePath(suggestedName: string): Promise<string | null> {
-    if (process.platform === 'darwin') return this.askForSavePathMacOS(suggestedName);
-    if (process.platform === 'win32') return this.askForSavePathWindows(suggestedName);
-    return this.askForSavePathLinux(suggestedName);
-  }
-
-  private askForSavePathMacOS(suggestedName: string): Promise<string | null> {
-    return new Promise((resolve) => {
-      // The name is passed as an argument rather than interpolated into the
-      // script, so a quote in it cannot end the string and run as AppleScript.
-      const script =
-        'on run argv\n' +
-        '  set defaultName to item 1 of argv\n' +
-        '  set chosen to choose file name with prompt "Save File" default name defaultName\n' +
-        '  return POSIX path of chosen\n' +
-        'end run';
-      execFile('osascript', ['-e', script, suggestedName], (err, stdout) => {
-        // A cancelled dialog exits non-zero, which is not a failure worth
-        // reporting: the user said no.
-        resolve(err ? null : stdout.trim() || null);
-      });
-    });
-  }
-
-  private askForSavePathWindows(suggestedName: string): Promise<string | null> {
-    return new Promise((resolve, reject) => {
-      try {
-        assertPowerShellUsable('Choosing where to save');
-      } catch (err) {
-        reject(err);
-        return;
-      }
-      // A JSON file is offered as one; anything else is not filtered to a kind it is not.
-      const filter = suggestedName.toLowerCase().endsWith('.json')
-        ? 'JSON (*.json)|*.json|All files (*.*)|*.*'
-        : 'All files (*.*)|*.*';
-      const script = [
-        'Add-Type -AssemblyName System.Windows.Forms',
-        '$dialog = New-Object System.Windows.Forms.SaveFileDialog',
-        '$dialog.FileName = $args[0]',
-        `$dialog.Filter = '${filter}'`,
-        'if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $dialog.FileName }',
-      ].join('; ');
-      execFile(
-        'powershell',
-        ['-NoProfile', '-STA', '-Command', script, suggestedName],
-        (err, stdout) => {
-          resolve(err ? null : stdout.trim() || null);
-        },
-      );
-    });
-  }
-
-  private askForSavePathLinux(suggestedName: string): Promise<string | null> {
-    return new Promise((resolve) => {
-      execFile(
-        'zenity',
-        ['--file-selection', '--save', '--confirm-overwrite', `--filename=${suggestedName}`],
-        (err, stdout) => {
-          resolve(err ? null : stdout.trim() || null);
-        },
-      );
-    });
   }
 
   async updatePlugin(): Promise<void> {
@@ -565,6 +387,15 @@ if ($dialog.ShowDialog() -eq 'OK') {
         execFile('xdg-open', [url], cb);
       }
     });
+  }
+
+  // A keymap is the IDE's own: with no IDE there is no Commit window to press a key in (#763).
+  async getCommitMessageShortcut(): Promise<CommitMessageShortcut> {
+    return { available: false, text: null, conflicts: [] };
+  }
+
+  async setCommitMessageShortcut(): Promise<CommitMessageShortcut> {
+    return { available: false, text: null, conflicts: [] };
   }
 
   async requiresRestart(): Promise<boolean> {
@@ -590,6 +421,11 @@ if ($dialog.ShowDialog() -eq 'OK') {
     // no-op: there is no JCEF window to open here, and the browser already has
     // its own DevTools. The settings button that would call this renders
     // disabled without an IDE attached, so this is only a backstop.
+  }
+
+  async getDevToolsAvailable(): Promise<boolean> {
+    // There is no JCEF window to open here (see openDevTools).
+    return false;
   }
 
   async showNotification(_params: {

@@ -21,6 +21,7 @@ import { startSessionHandler } from './startSession';
 import { sessionChangeHandler } from './sessionChange';
 import { sessionStartedHandler } from './sessionStarted';
 import { toolResponseHandler } from './toolResponse';
+import { elicitationResponseHandler } from './elicitationResponse';
 import { getSessionsHandler } from './getSessions';
 import { loadSessionHandler } from './loadSession';
 import { loadPromptHistoryHandler } from './loadPromptHistory';
@@ -82,7 +83,7 @@ import { openFileHandler } from './openFile';
 import { openFileWithSystemAppHandler, revealFileHandler } from './fileActions';
 import { getDefaultBrowserHandler } from './defaultBrowser';
 import { getFaviconHandler, getPageUrlHandler } from './pageUrl';
-import { saveImageHandler } from './saveImage';
+import { saveHtmlHandler, saveImageHandler } from './saveImage';
 import { saveSentFileHandler } from './saveSentFile';
 import { saveFrontendLogHandler } from './saveFrontendLog';
 import { saveSentFilesHandler } from './saveSentFiles';
@@ -104,6 +105,8 @@ import { setClipboardHandler } from './setClipboard';
 import { restartBackendHandler } from './restartBackend';
 import { openTerminalHandler } from './openTerminal';
 import { openDevToolsHandler } from './openDevTools';
+import { getDevToolsAvailableHandler } from './getDevToolsAvailable';
+import { getCommitMessageShortcutHandler, setCommitMessageShortcutHandler } from './commitMessageShortcut';
 import { getVersionHandler } from './getVersion';
 import { getCliUpdateInfoHandler } from './getCliUpdateInfo';
 import { updateCliHandler } from './updateCli';
@@ -143,6 +146,10 @@ import {
 } from './scheduleMessage';
 import { loginHandler } from './login';
 import { submitLoginCodeHandler } from './submitLoginCode';
+import {
+  getProjectAccountsHandler, selectProjectAccountHandler, removeProjectAccountHandler, loginProjectAccountHandler,
+  saveApiKeyHandler,   cancelProjectAccountIssue,
+} from './projectAccount';
 import { openUrlHandler } from './openUrl';
 import { getFileContentHandler } from './getFileContent';
 import { getAvailableTerminalsHandler } from './getAvailableTerminals';
@@ -158,6 +165,8 @@ import { getPluginUpdatesHandler } from './getPluginUpdates';
 import { updatePluginHandler } from './updatePlugin';
 import { getClaudeSettingsHandler } from './getClaudeSettings';
 import { saveClaudeSettingsHandler } from './saveClaudeSettings';
+import { deletePermissionRuleHandler, getPermissionRulesHandler } from './permissionRules';
+import { getSessionViewHandler, saveSessionViewHandler } from './sessionViews';
 import { setModelHandler } from './setModel';
 import { setEffortHandler } from './setEffort';
 import { setPermissionModeHandler } from './setPermissionMode';
@@ -189,6 +198,7 @@ import {
 import { clientInfoHandler } from './clientInfo';
 import { clientErrorHandler } from './clientError';
 import { panelFocusedHandler } from './panelFocused';
+import { setCurrentChatHandler } from './setCurrentChat';
 import { imageAttachedHandler } from './imageAttached';
 import {
   getPromptsHandler,
@@ -285,6 +295,9 @@ export async function handleMessage(
       break;
     case MessageType.TOOL_RESPONSE:
       await toolResponseHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.ELICITATION_RESPONSE:
+      elicitationResponseHandler(connectionId, message, connections);
       break;
     case MessageType.SEND_CONTROL_REQUEST:
       await sendControlRequestHandler(connectionId, message, connections, bridge);
@@ -450,6 +463,9 @@ export async function handleMessage(
     case MessageType.SAVE_IMAGE:
       await saveImageHandler(connectionId, message, connections, bridge);
       break;
+    case MessageType.SAVE_HTML:
+      await saveHtmlHandler(connectionId, message, connections, bridge);
+      break;
     case MessageType.SAVE_FRONTEND_LOG:
       await saveFrontendLogHandler(connectionId, message, connections, bridge);
       break;
@@ -524,8 +540,19 @@ export async function handleMessage(
       await openTerminalHandler(connectionId, message, connections, bridge);
       break;
 
+    case MessageType.GET_COMMIT_MESSAGE_SHORTCUT:
+      await getCommitMessageShortcutHandler(connectionId, message, connections, bridge);
+      break;
+
+    case MessageType.SET_COMMIT_MESSAGE_SHORTCUT:
+      await setCommitMessageShortcutHandler(connectionId, message, connections, bridge);
+      break;
+
     case MessageType.OPEN_DEV_TOOLS:
       await openDevToolsHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.GET_DEV_TOOLS_AVAILABLE:
+      await getDevToolsAvailableHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.GET_VERSION:
       await getVersionHandler(connectionId, message, connections, bridge);
@@ -676,6 +703,24 @@ export async function handleMessage(
     case MessageType.LOGIN:
       await loginHandler(connectionId, message, connections, bridge);
       break;
+    case MessageType.GET_PROJECT_ACCOUNTS:
+      await getProjectAccountsHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.SELECT_PROJECT_ACCOUNT:
+      await selectProjectAccountHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.REMOVE_PROJECT_ACCOUNT:
+      await removeProjectAccountHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.LOGIN_PROJECT_ACCOUNT:
+      await loginProjectAccountHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.SAVE_API_KEY:
+      await saveApiKeyHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.CANCEL_PROJECT_ACCOUNT:
+      cancelProjectAccountIssue(connectionId);
+      break;
     case MessageType.SUBMIT_LOGIN_CODE:
       submitLoginCodeHandler(connectionId, message, connections, bridge);
       break;
@@ -723,6 +768,18 @@ export async function handleMessage(
       break;
     case MessageType.SAVE_CLAUDE_SETTINGS:
       await saveClaudeSettingsHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.GET_SESSION_VIEW:
+      await getSessionViewHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.SAVE_SESSION_VIEW:
+      await saveSessionViewHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.GET_PERMISSION_RULES:
+      await getPermissionRulesHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.DELETE_PERMISSION_RULE:
+      await deletePermissionRuleHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.SET_MODEL:
       setModelHandler(connectionId, message, connections, bridge);
@@ -810,6 +867,9 @@ export async function handleMessage(
       break;
     case MessageType.PANEL_FOCUSED:
       panelFocusedHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.SET_CURRENT_CHAT:
+      await setCurrentChatHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.IMAGE_ATTACHED:
       imageAttachedHandler(connectionId, message, connections, bridge);

@@ -3,27 +3,28 @@ import { ChevronDownIcon } from '@heroicons/react/20/solid';
 import { useTranslation } from '@/i18n';
 import type { LoadedMessageDto } from '../../../types';
 import { formatTokensFor } from '@/utils/workflowFormat';
-import { compactSavedTokens } from './compact';
+import { cliNoticeText, compactDividerFigure } from './compact';
 
 /** The quiet grey of a summary line, as in the tool runs. */
 const QUIET_TEXT = 'text-[var(--tr-muted)]';
 
 /**
- * Where the conversation was compacted: one quiet line saying how many tokens that saved. The desktop app draws it
- * between the replies it kept and the ones that follow, in place of the summary the model was handed.
+ * Where the conversation was compacted: one quiet line saying how many tokens that saved, or from how many. The desktop
+ * app draws it between the replies it kept and the ones that follow, in place of the summary the model was handed.
  */
 export function CompactDivider({ message }: { message: LoadedMessageDto }) {
   const { t, i18n } = useTranslation('chat');
-  const saved = compactSavedTokens(message);
-  const tokens = saved === undefined ? undefined : formatTokensFor(i18n.language, saved);
+  const figure = compactDividerFigure(message);
   return (
     <div className={`px-4 py-[0.425rem] text-sm leading-[var(--chat-line-height,1.6)] ${QUIET_TEXT}`} data-transcript-compact-divider>
-      {tokens ? t('transcript.compact.saved', { tokens }) : t('transcript.compact.title')}
+      {figure
+        ? t(`transcript.compact.${figure.kind}`, { tokens: formatTokensFor(i18n.language, figure.tokens) })
+        : t('transcript.compact.title')}
     </div>
   );
 }
 
-/** A notice the CLI raised about the session: a line that opens to what it said. */
+/** A notice from the CLI or from one of the user's hooks: a line that opens to what it said. */
 export function CliNotice({ message }: { message: LoadedMessageDto }) {
   const { t } = useTranslation('chat');
   const [open, setOpen] = useState(false);
@@ -38,7 +39,7 @@ export function CliNotice({ message }: { message: LoadedMessageDto }) {
         <span>{t('transcript.compact.notices', { count: 1 })}</span>
         <ChevronDownIcon className={`h-[0.9rem] w-[0.9rem] flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className={`ps-3 text-sm leading-[var(--chat-line-height,1.6)] ${QUIET_TEXT}`}>{message.content}</div>}
+      {open && <div className={`whitespace-pre-wrap break-words ps-3 text-sm leading-[var(--chat-line-height,1.6)] ${QUIET_TEXT}`}>{cliNoticeText(message)}</div>}
     </div>
   );
 }

@@ -1,21 +1,22 @@
 import { expandElementTokens, getPendingElements, restorePendingElements, type PendingElement } from '@/utils/composerElements';
 import { expandReplyCards, getPendingReplies, restorePendingReplies, type PendingReply } from '@/utils/composerReplies';
 import { createContext, useContext, ReactNode, useEffect, useCallback, useState, useRef, useMemo } from 'react';
-import { useChatStream } from '../hooks/useChatStream';
+import { useChatStream, type PromptSuggestion } from '../hooks/useChatStream';
 import { useDiffs } from '../hooks/useDiffs';
 import { useTools } from '../hooks/useTools';
 import { useBridgeContext } from './BridgeContext';
 import { takePendingTranscriptView } from '@/utils/pendingTranscriptView';
 import { findLastRecordedRun } from '@/utils/lastRecordedRun';
-import { SettingKey } from '@/types/settings';
 import { useSessionContext } from './SessionContext';
 import { useOptionalAllowAllCommands } from './AllowAllCommandsContext';
 import { useCliConfig } from './CliConfigContext';
 import { useClaudeSettings } from './ClaudeSettingsContext';
 import { useSettings } from './SettingsContext';
+import { useSessionViewOrNull } from './SessionViewContext';
 import { LoadedMessageDto, Context, Attachment, SessionState } from '../types';
 import { InputMode, InputModeValues, CLI_FLAG_TO_INPUT_MODE } from '../types/chatInput';
-import { isAutoModeAvailable, reconcileSessionModel } from '../types/models';
+import { isAutoModeAvailable, modelToSpawn, reconcileSessionModel, resolveCurrentModel, resolveModelInfo } from '../types/models';
+import { useModelCatalog } from '../hooks/useModelCatalog';
 import { firstUuidOf, type WindowConfig, type WindowGap, type WindowState } from '../utils/transcriptWindow';
 import {
   MessageType,
@@ -112,6 +113,8 @@ interface ChatStreamContextType {
   streamingMessageId: string | null;
   error: Error | null;
   authDiagnosis: { envApiKeys: string[]; message: string } | null;
+  /** The CLI's guess at the next message, tagged with the session it is for. */
+  promptSuggestion: PromptSuggestion | null;
 
   // Actions
   sendMessage: (content: string, inputMode: InputMode, context?: Context[], attachments?: Attachment[], accountId?: string, inChatNow?: boolean, skipEcho?: boolean) => Promise<void>;
@@ -216,6 +219,8 @@ interface ChatStreamContextType {
   apiRetry: { attempt: number; max: number } | null;
   sessionModel: string | null;
   setSessionModel: (model: string | null) => void;
+  /** The model a send asks the CLI for: the one the model slot shows, and no other (#789). Undefined where no model can be named. */
+  requestModel: string | undefined;
   resetForSessionSwitch: () => void;
 
   // Context window usage
@@ -301,20 +306,20 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
   const adoptAllowAllDraft = useOptionalAllowAllCommands()?.adoptDraft;
   const { controlResponse, refresh: refreshCliConfig } = useCliConfig();
   const { settings: claudeSettings } = useClaudeSettings();
-  const { settings: appSettings, updateSetting: updateAppSetting } = useSettings();
+  const { settings: appSettings } = useSettings();
+  const setSessionView = useSessionViewOrNull()?.setSessionView;
   /**
-   * The view picked in this chat before it had a session is saved under the id the first message just gave it, so
-   * the session starts in that view and keeps it. Resolves once the backend has it, which is before the CLI is
+   * The view picked in this chat before it had a session is kept under the id the first message just gave it, so
+   * the session starts in that view and stays in it. Resolves once the backend has it, which is before the CLI is
    * spawned and reads it (the thinking views ask for thinking summaries). Null when nothing was picked.
    */
   const adoptPendingView = useCallback(
     (sessionId: string): Promise<void> | null => {
       const choice = takePendingTranscriptView();
-      if (!choice) return null;
-      const bySession = appSettings[SettingKey.TRANSCRIPT_VIEW_MODE_BY_SESSION] ?? {};
-      return updateAppSetting(SettingKey.TRANSCRIPT_VIEW_MODE_BY_SESSION, { ...bySession, [sessionId]: choice });
+      if (!choice || !setSessionView) return null;
+      return setSessionView(sessionId, choice);
     },
-    [appSettings, updateAppSetting],
+    [setSessionView],
   );
   const tools = useTools();
   const diffs = useDiffs();
@@ -322,6 +327,14 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
   const [isThinkingExpanded, setIsThinkingExpanded] = useState(false);
   const toggleThinkingExpanded = useCallback(() => setIsThinkingExpanded(prev => !prev), []);
   const [sessionModel, setSessionModel] = useState<string | null>(null);
+  // A send runs the model the model slot shows (#789). The slot shows the row of `resolveCurrentModel(...)` in the
+  // model list (`useCurrentModel`, `ModelTag`), so this is derived the same way and from the same list, and nothing
+  // else reaches the CLI as a model: not a name the CLI reported, not a name written on a saved reply.
+  const modelCatalog = useModelCatalog();
+  const requestModel = useMemo(
+    () => modelToSpawn(resolveModelInfo(modelCatalog, resolveCurrentModel(sessionModel, claudeSettings.model))),
+    [modelCatalog, sessionModel, claudeSettings.model],
+  );
   // The session's backend-owned queue (see messageQueue.ts on the backend).
   // Only ever set from what the backend says — QUEUED_MESSAGES_CHANGED pushes
   // and the GET_QUEUED_MESSAGES fetch below — never derived locally.
@@ -351,11 +364,11 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
       subscribe: bridge.subscribe,
     },
     onStreamStart: (messageId: string) => {
-      console.log('[ChatStreamContext] Stream started:', messageId);
+      console.debug('[ChatStreamContext] Stream started:', messageId);
       session.setSessionState(SessionState.Streaming);
     },
     onStreamEnd: (messageId: string) => {
-      console.log('[ChatStreamContext] Stream ended:', messageId);
+      console.debug('[ChatStreamContext] Stream ended:', messageId);
       session.setSessionState(SessionState.Idle);
     },
     // The CLI reads what was sent mid-turn right after a tool call finishes, so that is where its bubble goes (#693).
@@ -519,13 +532,13 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
     if (!bridge.isConnected) return;
 
     const unsubscribeToolUse = bridge.subscribe(MessageType.TOOL_USE, (message: IPCMessage) => {
-      console.log('[ChatStreamContext] TOOL_USE received:', message.payload);
+      console.debug('[ChatStreamContext] TOOL_USE received:', message.payload);
       toolsRef.current.addToolUse(message.payload as any);
       sessionRef.current.setSessionState(SessionState.WaitingPermission);
     });
 
     const unsubscribeDiff = bridge.subscribe(MessageType.DIFF_PROPOSED, (message: IPCMessage) => {
-      console.log('[ChatStreamContext] DIFF_PROPOSED received:', message.payload);
+      console.debug('[ChatStreamContext] DIFF_PROPOSED received:', message.payload);
       diffsRef.current.addDiff(message.payload as any);
       sessionRef.current.setSessionState(SessionState.HasDiff);
     });
@@ -778,7 +791,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
         // "follow settings", so passing it would override the user's configured
         // default with the strictest mode.
         inputMode: session.requestedInputMode ?? undefined,
-        model: sessionModel ?? undefined,
+        model: requestModel,
         ...(accountId ? { accountId } : {}),
       };
 
@@ -797,7 +810,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
         console.error('[ChatStreamContext] Failed to send message to bridge:', error);
       });
     },
-    [addUserMessage, appendSentMessage, appendEchoMessage, adoptAllowAllDraft, adoptPendingView, bridge, session, sessionModel]
+    [addUserMessage, appendSentMessage, appendEchoMessage, adoptAllowAllDraft, adoptPendingView, bridge, session, requestModel]
   );
 
   /**
@@ -915,7 +928,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
           sessionId,
           workingDir: session.workingDirectory ?? '',
           inputMode,
-          model: sessionModel ?? undefined,
+          model: requestModel,
         },
         requestId,
       ).then(
@@ -932,7 +945,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
         () => sideQuestionsRef.current?.settleQuestion(requestId, { status: SideQuestionStatus.Failed }),
       );
     },
-    [adoptAllowAllDraft, adoptPendingView, dispatchControlRequestCommand, session, sessionModel]
+    [adoptAllowAllDraft, adoptPendingView, dispatchControlRequestCommand, session, requestModel]
   );
 
   // Run one of the slash commands the CLI won't take as text over stream-json.
@@ -971,12 +984,12 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
         sessionId,
         workingDir: session.workingDirectory ?? '',
         inputMode,
-        model: sessionModel ?? undefined,
+        model: requestModel,
       }).then((result) => {
         if (result && !result.sent) sendMessage(command, inputMode);
       });
     },
-    [addCommandEcho, adoptAllowAllDraft, adoptPendingView, dispatchControlRequestCommand, runSideQuestion, sendMessage, session, sessionModel]
+    [addCommandEcho, adoptAllowAllDraft, adoptPendingView, dispatchControlRequestCommand, runSideQuestion, sendMessage, session, requestModel]
   );
 
   const [questionRepliedTurn, setQuestionRepliedTurn] = useState(false);
@@ -1139,7 +1152,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
   // CLI가 현재 턴을 중단하고, 큐잉된 메시지가 있으면 그것을 이어서 처리한다.
   // 로컬 상태(streaming, sessionState)는 CLI의 스트림 이벤트에 의해 자연스럽게 갱신된다.
   const stop = useCallback(() => {
-    console.log('[ChatStreamContext] Sending interrupt to backend');
+    console.debug('[ChatStreamContext] Sending interrupt to backend');
 
     // Send interrupt signal to backend (stdin control_request)
     bridge.send(MessageType.STOP_SESSION, {}).catch((error) => {
@@ -1149,7 +1162,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
 
   // continue: send auto-continue message via --resume
   const continueGeneration = useCallback(() => {
-    console.log('[ChatStreamContext] Continuing generation via sendMessage');
+    console.debug('[ChatStreamContext] Continuing generation via sendMessage');
 
     // Auto-send continue message — triggers ensureClaudeProcess(--resume) in backend
     sendMessage('Please continue from where you left off.', sessionRef.current.inputMode);
@@ -1158,7 +1171,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
   // retry: delegate to chatStream
   const retry = useCallback(
     (messageId: string) => {
-      console.log('[ChatStreamContext] Retrying message:', messageId);
+      console.debug('[ChatStreamContext] Retrying message:', messageId);
       chatStreamRetry(messageId);
     },
     [chatStreamRetry]
@@ -1179,6 +1192,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
     streamingMessageId: chatStream.streamingMessageId,
     error: chatStream.error,
     authDiagnosis: chatStream.authDiagnosis,
+    promptSuggestion: chatStream.promptSuggestion,
 
     // Actions
     sendMessage,
@@ -1235,6 +1249,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
     apiRetry: chatStream.apiRetry,
     sessionModel,
     setSessionModel,
+    requestModel,
     resetForSessionSwitch,
 
     // Context window usage
@@ -1265,6 +1280,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
     chatStream.streamingMessageId,
     chatStream.error,
     chatStream.authDiagnosis,
+    chatStream.promptSuggestion,
     chatStream.systemInit,
     chatStream.disconnectCountdown,
     chatStream.apiRetry,
@@ -1313,6 +1329,7 @@ export function ChatStreamProvider(props: ChatStreamProviderProps) {
     isThinkingExpanded,
     toggleThinkingExpanded,
     sessionModel,
+    requestModel,
     resetForSessionSwitch,
   ]);
 

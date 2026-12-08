@@ -8,6 +8,7 @@ import { SessionProvider, useSessionContext } from './SessionContext';
 import { ChatStreamProvider, useChatStreamContext } from './ChatStreamContext';
 import { ThemeProvider } from './ThemeContext';
 import { SettingsProvider } from './SettingsContext';
+import { SessionViewProvider } from './SessionViewContext';
 import { ZoomProvider } from './ZoomContext';
 import { useChatWindowConfig } from '@/hooks/useChatWindowConfig';
 import { ClaudeSettingsProvider, useClaudeSettings } from './ClaudeSettingsContext';
@@ -32,6 +33,8 @@ import { SessionState } from '../types';
 import type { LoadedMessageDto } from '../types';
 import { MessageType } from '@/shared';
 import { isValidInputMode } from '@/types/chatInput';
+import { isGapAboveView } from '@/utils/gapWall';
+import { whenScrollQuiet } from '@/utils/scrollGate';
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -82,13 +85,17 @@ export function SessionLoader({ children }: { children: ReactNode }) {
   const currentSessionIdRef = useRef<string | null>(currentSessionId);
   currentSessionIdRef.current = currentSessionId;
 
+  // Counts the times what the transcript holds was replaced by another run of messages. A page that was waiting to be
+  // shown (see utils/scrollGate) belongs to the run held when it arrived.
+  const transcriptRunRef = useRef(0);
+
   // Track previous values for change detection
   const prevSessionIdRef = useRef<string | null | undefined>(undefined); // undefined = not yet initialized
   const prevConnectedRef = useRef(false);
   // 1. Load session list on connect
   useEffect(() => {
     if (isConnected) {
-      console.log('[SessionLoader] Bridge connected, loading sessions...');
+      console.debug('[SessionLoader] Bridge connected, loading sessions...');
       loadSessions();
     }
   }, [isConnected, loadSessions]);
@@ -110,7 +117,7 @@ export function SessionLoader({ children }: { children: ReactNode }) {
     // Nothing to do if nothing relevant changed
     if (!sessionChanged && !reconnected) return;
 
-    console.log('[SessionLoader] Session reaction:', {
+    console.debug('[SessionLoader] Session reaction:', {
       currentSessionId,
       sessionChanged,
       reconnected,
@@ -183,7 +190,7 @@ export function SessionLoader({ children }: { children: ReactNode }) {
 
         // Guard: ignore stale responses from previously requested sessions
         if (sid && sid !== currentSessionIdRef.current) {
-          console.log('[SessionLoader] Ignoring stale SESSION_LOADED for:', sid, '(current:', currentSessionIdRef.current, ')');
+          console.debug('[SessionLoader] Ignoring stale SESSION_LOADED for:', sid, '(current:', currentSessionIdRef.current, ')');
           return;
         }
 
@@ -211,26 +218,38 @@ export function SessionLoader({ children }: { children: ReactNode }) {
         // Skip empty loads for newly created sessions — their first user message
         // hasn't been written to JSONL yet, so loading would wipe local state.
         if (sid && isNewlyCreatedSession(sid) && rawMessages.length === 0) {
-          console.log('[SessionLoader] Skipping empty SESSION_LOADED for newly created session:', sid);
+          console.debug('[SessionLoader] Skipping empty SESSION_LOADED for newly created session:', sid);
           return;
         }
 
         // The newest page replaces what is held. Anything else is a page of the same
         // transcript, joined to what is held where the window says it belongs.
         const isNewestPage = reset === true || (!prepend && !append && !around);
-        console.log('[SessionLoader] Session loaded:', rawMessages.length, 'messages, prepend:', !!prepend, 'append:', !!append, 'around:', !!around, 'reset:', !!reset, 'hasMore:', !!hasMore);
+        console.debug('[SessionLoader] Session loaded:', rawMessages.length, 'messages, prepend:', !!prepend, 'append:', !!append, 'around:', !!around, 'reset:', !!reset, 'hasMore:', !!hasMore);
         if (isNewestPage && sid && externalRefreshFor.current === sid) {
           externalRefreshFor.current = null;
           refreshMessages(rawMessages, !!hasMore);
           // The person is looking at the screen that just drew what the other program wrote: it is read.
           if (!document.hidden) void Promise.resolve(send(MessageType.MARK_SESSION_READ, { sessionId: sid })).catch(() => undefined);
         } else if (isNewestPage) {
+          transcriptRunRef.current++;
           loadMessages(rawMessages, !!hasMore);
-        } else if (prepend) {
-          prependOlderMessages(rawMessages, !!hasMore, beforeUuid, !!reached);
-        } else if (append) {
-          appendNewerMessages(rawMessages, !!reached);
+        } else if (prepend || append) {
+          const run = transcriptRunRef.current;
+          const add = () => {
+            // Another session, or another run of this one, since the page arrived: it has no place there.
+            if (sid && sid !== currentSessionIdRef.current) return;
+            if (run !== transcriptRunRef.current) return;
+            if (prepend) prependOlderMessages(rawMessages, !!hasMore, beforeUuid, !!reached);
+            else appendNewerMessages(rawMessages, !!reached);
+          };
+          // On iOS, adding a page above the reader while they scroll shifts the content, and the scroll correction that
+          // keeps it in place may be undone. Such a page is only added once scrolling has stopped (see
+          // utils/scrollGate). A newer page that goes in below them moves nothing and is added at once.
+          if (append && !isGapAboveView()) add();
+          else whenScrollQuiet(add);
         } else {
+          transcriptRunRef.current++;
           jumpToMessages(rawMessages, !!hasMore, windowConfigRef.current);
         }
 
@@ -375,6 +394,7 @@ export function AppProviders({ children }: AppProvidersProps) {
                 <ClaudeSettingsProvider>
                   <AuthProvider>
                     <SessionProvider>
+                      <SessionViewProvider>
                       <WorkflowStateProvider>
                         <ScheduledMessagesProvider>
                           <AutoResumeOverrideProvider>
@@ -386,6 +406,7 @@ export function AppProviders({ children }: AppProvidersProps) {
                           </AutoResumeOverrideProvider>
                         </ScheduledMessagesProvider>
                       </WorkflowStateProvider>
+                      </SessionViewProvider>
                     </SessionProvider>
                   </AuthProvider>
                 </ClaudeSettingsProvider>

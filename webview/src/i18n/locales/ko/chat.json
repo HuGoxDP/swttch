@@ -88,7 +88,8 @@
         "unsupportedType": "지원하지 않는 파일 형식: {{type}}",
         "tooLarge": "파일이 너무 큽니다: {{size}}MB (최대 {{max}}MB)",
         "uploadFailed": "“{{name}}”을(를) 첨부하지 못했습니다",
-        "dropNotReadable": "끌어온 파일을 읽지 못했습니다. + 메뉴로 첨부해 주세요."
+        "dropNotReadable": "끌어온 파일을 읽지 못했습니다. + 메뉴로 첨부해 주세요.",
+        "imageNotReadable": "이미지를 읽지 못했습니다. 파일로 저장한 뒤 + 메뉴로 첨부해 주세요."
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "컨텍스트 {{used}} · 전체 크기는 다음 응답 뒤에 표시돼요",
       "remaining": "자동 압축까지 컨텍스트 {{percent}}% 남음.",
       "clickToCompact": "클릭하면 지금 압축합니다.",
+      "compactNow": "지금 압축하기",
       "displayLabel": "배지 표시",
       "displayPercent": "비율",
       "displayTokens": "토큰",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "모드",
-      "toSwitch": "전환"
+      "toSwitch": "전환",
+      "default": "기본값"
     },
     "modelTag": {
       "switchModel": "모델 전환 ({{hint}})",
+      "switchModelNoHint": "모델 전환",
       "setModelNotification": "모델을 {{model}}(으)로 설정"
     },
     "placeholder": {
       "queueMessage": "다음 메시지 대기열에 추가...",
       "hint": "@ 파일 참조, / 명령, !! 프롬프트 삽입, @@ 다른 세션에 질의, {{send}}로 전송",
       "steerMessage": "현재 작업을 조정합니다...",
-      "followUp": "{{send}} 키로 보내기, {{queue}} 키로 대기열에 추가하여 나중에 보내기"
+      "followUp": "{{send}} 키로 보내기, {{queue}} 키로 대기열에 추가하여 나중에 보내기",
+      "followUpWhenQueue": "{{send}} 키로 대기열에 추가하여 나중에 보내기, {{queue}} 키로 현재 작업 조정",
+      "hintShort": "@ 파일 참조, / 명령, !! 프롬프트 삽입, @@ 다른 세션에 질의",
+      "queueKeyOnly": "{{key}} 키로 대기열에 추가하여 나중에 보내기",
+      "steerKeyOnly": "{{key}} 키로 현재 작업 조정"
     },
     "history": {
       "guard": "한 번 더 위로 올려 히스토리 탐색",
@@ -160,8 +168,9 @@
         "empty": "(비어 있음)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tab으로 완성)"
+    "inputSuggestion": {
+      "hint": "(Tab으로 완성)",
+      "accept": "수락"
     },
     "queuedMessages": {
       "remove": "대기열에서 제거",
@@ -224,6 +233,7 @@
       "thinking": "사고 과정",
       "verbose": "자세히",
       "setDefault": "{{mode}} 보기를 기본값으로 설정",
+      "defaultBadge": "기본값",
       "defaultOffer": {
         "title": "{{mode}} 보기를 기본값으로 설정할까요?",
         "action": "기본값으로 설정",
@@ -267,6 +277,33 @@
         "hoursAgo": "{{count}}시간 전",
         "minutesAgo": "{{count}}분 전",
         "justNow": "방금 전"
+      },
+      "projectAccount": {
+        "connected": "이 프로젝트가 이제 {{name}} 계정을 씁니다",
+        "pin": "이 프로젝트에 추가하고 사용",
+        "unpin": "이 프로젝트에서 빼기",
+        "dialog": {
+          "intro": "한 번만 로그인하면 됩니다. 이 계정을 목록에 둔 모든 프로젝트가 로그인을 함께 쓰고, 전역 로그인은 그대로입니다.",
+          "start": "로그인",
+          "waiting": "로그인을 기다리고 있어요",
+          "mismatch": "브라우저가 {{account}} 계정이 아니라 {{signedIn}} 계정으로 로그인했어요. claude.ai에서 계정을 바꾼 뒤 다시 시도해 주세요.",
+          "failed": "로그인하지 못했어요.",
+          "connectionLost": "연결이 끊겼어요. 다시 시도해 주세요."
+        },
+        "sectionProject": "이 프로젝트",
+        "sectionOthers": "다른 계정",
+        "badgeApiKey": "API 키",
+        "needsLogin": "로그인 필요",
+        "legacy": "프로젝트 계정 방식이 바뀌었어요. 계정을 이 프로젝트에 다시 추가해 로그인해 주세요.",
+        "apiKey": {
+          "name": "이름",
+          "key": "API 키",
+          "save": "저장",
+          "nameTaken": "이미 구독 계정으로 쓰는 이름이에요. 다른 이름을 적어 주세요.",
+          "invalidKey": "Anthropic API 키 형식이 아니에요.",
+          "invalidName": "쓸 수 없는 이름이에요.",
+          "missing": "키 없음"
+        }
       }
     },
     "sessionDropdown": {
@@ -452,12 +489,21 @@
   },
   "modelSwitch": {
     "selectModel": "모델 선택",
-    "effort": "Effort",
+    "effort": "노력",
     "hintOpen": "패널 열기",
     "hintMoveModel": "모델 이동",
-    "hintChangeEffort": "Effort 변경",
+    "hintChangeEffort": "노력 변경",
     "loadingModels": "모델 불러오는 중…",
     "setModelTo": "모델을 {{model}}(으)로 설정"
+  },
+  "elicitation": {
+    "title": "{{server}}에서 입력을 요청합니다",
+    "submit": "제출",
+    "openLink": "링크 열기",
+    "decline": "거절",
+    "cancel": "취소",
+    "required": "필수 항목입니다.",
+    "invalid": "올바른 값을 입력하세요."
   },
   "permissionBanner": {
     "card": {
@@ -473,6 +519,9 @@
       "deny": "거부",
       "alwaysAllow": "항상 허용",
       "alwaysAllowHint": "이 도구에 대해 다시 묻지 않기",
+      "alwaysCovers": "“항상 허용” 적용 대상:",
+      "alwaysCoversSession": "“항상 허용”은 이 세션 동안 유지되며 다음 항목에 적용됩니다:",
+      "everyUseOf": "{{tool}} 도구를 사용할 때마다",
       "allowOnce": "한 번만 허용",
       "allowAndSwitchToAuto": "허용하고 Auto 모드로 전환",
       "acceptEditsHint": "이 세션을 편집 수락 모드로 전환합니다",
@@ -485,6 +534,22 @@
         "default": "이번 세션에서 모든 {{tool}} 허용",
         "claudeFolder": "이번 세션에서 이 프로젝트의 .claude 폴더 편집 허용",
         "claudeUserFolder": "이번 세션에서 ~/.claude 폴더 편집 허용"
+      },
+      "ruleScope": {
+        "all": "모든 {{tool}} 명령어",
+        "custom": "사용자 정의…",
+        "apply": "적용",
+        "change": "허용 범위 바꾸기",
+        "customHint": "* 는 아무 글자나 뜻합니다. 예: {{example}}",
+        "confirmTitle": "모든 {{tool}} 명령어를 항상 허용할까요?",
+        "confirmMessage": "파일을 지우거나 바꾸는 명령까지 앞으로 묻지 않고 실행됩니다.\n\n{{scope}}. 설정 > 권한에서 규칙을 삭제할 수 있습니다.",
+        "confirmLabel": "허용"
+      },
+      "keptAllow": {
+        "toolInProject": "이 프로젝트에서 모든 {{tool}} 허용",
+        "rulesInProject": "이 프로젝트에서 {{rules}} 허용",
+        "toolEverywhere": "모든 프로젝트에서 모든 {{tool}} 허용",
+        "rulesEverywhere": "모든 프로젝트에서 {{rules}} 허용"
       },
       "sessionAllowHint": "이 세션이 끝날 때까지 다시 묻지 않습니다",
       "sessionAllowEditHint": "현재 모드는 그대로 둡니다. 이 세션이 끝날 때까지 편집을 다시 묻지 않습니다",
@@ -502,6 +567,12 @@
     "yes": "예",
     "no": "아니요",
     "enableSessionOption": "활성화",
+    "alwaysLabel": {
+      "toolInProject": "예, 이 프로젝트에서 모든 {{tool}} 허용",
+      "rulesInProject": "예, 이 프로젝트에서 {{rules}} 허용",
+      "toolEverywhere": "예, 모든 프로젝트에서 모든 {{tool}} 허용",
+      "rulesEverywhere": "예, 모든 프로젝트에서 {{rules}} 허용"
+    },
     "allowMcpTool": "{{tool}}을(를) 허용하시겠습니까?",
     "editWithFile": "{{file}}에 이 편집을 적용하시겠습니까?",
     "editNoFile": "이 편집을 적용하시겠습니까?",
@@ -561,6 +632,10 @@
         "claudeSettings": "Claude 설정",
         "pluginSettings": "플러그인 설정"
       }
+    },
+    "registeredKey": {
+      "title": "서버가 \"{{name}}\" 계정의 API 키를 거부했습니다",
+      "advice": "키를 확인해 같은 이름으로 다시 추가하거나, 다른 계정으로 전환하세요."
     }
   },
   "diffCard": {
@@ -1302,10 +1377,11 @@
       "fetched": "가져옴",
       "searchedWeb": "웹 검색함",
       "stoppedTask": "작업 중지됨",
-      "ranAgent": "에이전트 실행함",
+      "ranAgent": "서브에이전트 실행됨",
       "ranWorkflow": "워크플로 실행됨",
       "usedLabel": "{{label}} 사용함",
-      "ranAgents": "에이전트 {{count}}개 실행됨",
+      "ranAgents": "실행됨 하위 에이전트 {{count}}개",
+      "runningAgents": "하위 에이전트 {{count}}개 실행 중",
       "view_normal": "일반 보기로 전환됨",
       "view_thinking": "사고 보기로 전환됨",
       "view_verbose": "상세 보기로 전환됨",
@@ -1322,6 +1398,7 @@
     "compact": {
       "title": "압축된 세션",
       "saved": "압축된 세션 · {{tokens}}개 토큰 절약",
+      "from": "압축된 세션 · {{tokens}}개 토큰에서",
       "notices": "Claude Code 알림 {{count}}개"
     },
     "userFooter": {
@@ -1331,6 +1408,23 @@
       "forkHint": "이 지점부터 새 세션을 시작합니다. 현재 세션은 그대로 유지됩니다.",
       "rewindHint": "이 메시지와 그 이후에 바뀐 파일을 이 시점으로 되돌립니다. 대화는 그대로 남습니다.",
       "read": "읽음"
+    },
+    "backgroundWork": {
+      "subagents": "하위 에이전트 {{count}}개 작업 중",
+      "subagents_one": "하위 에이전트 {{count}}개 작업 중",
+      "subagents_other": "하위 에이전트 {{count}}개 작업 중",
+      "shell": "백그라운드 명령 {{count}}개 실행 중",
+      "shell_one": "백그라운드 명령 {{count}}개 실행 중",
+      "shell_other": "백그라운드 명령 {{count}}개 실행 중",
+      "workflow": "백그라운드 워크플로우 {{count}}개 실행 중",
+      "workflow_one": "백그라운드 워크플로우 {{count}}개 실행 중",
+      "workflow_other": "백그라운드 워크플로우 {{count}}개 실행 중",
+      "task": "백그라운드 작업 {{count}}개 실행 중",
+      "task_one": "백그라운드 작업 {{count}}개 실행 중",
+      "task_other": "백그라운드 작업 {{count}}개 실행 중",
+      "finished": "작업 {{count}}개 완료",
+      "finished_one": "작업 {{count}}개 완료",
+      "finished_other": "작업 {{count}}개 완료"
     },
     "streaming": {
       "seconds": "{{seconds}}초",
@@ -1345,7 +1439,7 @@
         "fetching": "가져오는 중",
         "pageScript": "페이지 스크립트 실행 중",
         "command": "실행 중 명령어",
-        "agent": "에이전트 실행 중"
+        "agent": "하위 에이전트 실행 중"
       }
     }
   },

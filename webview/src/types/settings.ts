@@ -7,6 +7,7 @@ import {
   ComposerSendShortcut,
   ComposerNewlineShortcut,
   FollowUpBehavior,
+  RotateModelShortcut,
   ContextBadgeDisplay,
 } from '@/shared';
 
@@ -103,15 +104,14 @@ export enum SettingKey {
   // is in hideToolCalls.ts.
   HIDE_TOOL_CALLS = 'hideToolCalls',
 
+  // Whether the CLIs the chat starts get the `visualize` tools, which draw diagrams and small
+  // interactive pages in the reply. Claude Desktop's "Inline visualizations".
+  INLINE_VISUALS = 'inlineVisuals',
+
   // How the chat is drawn: null keeps the released chat UI ("classic"); 'normal' | 'thinking' |
   // 'verbose' are the desktop app's Transcript view modes and all three move the user
   // bubble to the right and drop its collapse and sticky behaviour.
   TRANSCRIPT_VIEW_MODE = 'transcriptViewMode',
-
-  // The view the user picked from the header menu for one session, by session id. A session
-  // that has no entry here follows TRANSCRIPT_VIEW_MODE. The value 'classic' stands for the
-  // released chat UI, since a map value cannot be told apart from a missing entry as null.
-  TRANSCRIPT_VIEW_MODE_BY_SESSION = 'transcriptViewModeBySession',
 
   // Where a background task's run opens when it is clicked: beside the chat ('side'), over it ('center'), as a page
   // ('page') or in a tab of its own ('tab'). Pinned from the run view's "View options" menu and kept for the project
@@ -172,6 +172,12 @@ export enum SettingKey {
   // What a message sent while a turn is running does: wait for the turn, or
   // end it and be answered instead. Null until chosen, which reads as waiting.
   COMPOSER_FOLLOW_UP_BEHAVIOR = 'composerFollowUpBehavior',
+
+  // Which key switches to the next model: the default one, one the user records,
+  // or none at all (issue #796). The custom key holds the recorded combination in
+  // stored form ('Alt+M'); it is read only when the mode beside it is 'custom'.
+  ROTATE_MODEL_SHORTCUT = 'rotateModelShortcut',
+  ROTATE_MODEL_SHORTCUT_CUSTOM = 'rotateModelShortcutCustom',
 
   // What the context badge under the chat input writes next to its ring: the
   // percentage, the token count, or nothing. See {@link ContextBadgeDisplay}.
@@ -239,6 +245,13 @@ export enum SettingKey {
   // it to show. False leaves the prompt on its own, which is what people who
   // read the prompt rather than the diff asked for (#349).
   AUTO_OPEN_DIFF_ON_PERMISSION = 'autoOpenDiffOnPermission',
+
+  // The user's own rules for the message the IDE's "Generate Commit Message" button
+  // writes (#763). null means none. Read by the backend when the button is pressed.
+  COMMIT_MESSAGE_INSTRUCTIONS = 'commitMessageInstructions',
+  // Whether the CLI that writes that message reads the CLAUDE.md files. Off by
+  // default, since it costs far more input tokens than the message needs.
+  COMMIT_MESSAGE_USE_CLAUDE_MD = 'commitMessageUseClaudeMd',
 
   // Where a proposed file edit is shown for review while the permission prompt
   // is up, so the user can see WHAT they are approving instead of just the file
@@ -542,8 +555,8 @@ export interface SettingsState {
   [SettingKey.CHAT_LATEST_PAGES]: number;
   [SettingKey.CHAT_HISTORY_PAGES]: number;
   [SettingKey.HIDE_TOOL_CALLS]: boolean;
+  [SettingKey.INLINE_VISUALS]: boolean;
   [SettingKey.TRANSCRIPT_VIEW_MODE]: TranscriptViewMode | 'classic' | null;
-  [SettingKey.TRANSCRIPT_VIEW_MODE_BY_SESSION]: Record<string, TranscriptViewMode | 'classic'>;
   [SettingKey.RUN_VIEW_PLACEMENT]: RunViewPlacement | null;
   [SettingKey.INCLUDE_NESTED_SESSIONS]: boolean;
   [SettingKey.UI_DIRECTION]: UiDirection;
@@ -555,6 +568,8 @@ export interface SettingsState {
   [SettingKey.COMPOSER_NEWLINE_SHORTCUT]: ComposerNewlineShortcut | null;
   [SettingKey.COMPOSER_NEWLINE_SHORTCUT_CUSTOM]: string | null;
   [SettingKey.COMPOSER_FOLLOW_UP_BEHAVIOR]: FollowUpBehavior | null;
+  [SettingKey.ROTATE_MODEL_SHORTCUT]: RotateModelShortcut | null;
+  [SettingKey.ROTATE_MODEL_SHORTCUT_CUSTOM]: string | null;
   [SettingKey.CONTEXT_BADGE_DISPLAY]: ContextBadgeDisplay;
   [SettingKey.NOTIFICATION_BANNER]: boolean | null;
   [SettingKey.NOTIFICATION_SOUND]: string | null;
@@ -566,6 +581,8 @@ export interface SettingsState {
   [SettingKey.ALLOW_ALL_COMMANDS_BY_DEFAULT]: boolean;
   [SettingKey.ATTACH_EDITOR_CONTEXT]: boolean;
   [SettingKey.AUTO_OPEN_DIFF_ON_PERMISSION]: boolean;
+  [SettingKey.COMMIT_MESSAGE_INSTRUCTIONS]: string | null;
+  [SettingKey.COMMIT_MESSAGE_USE_CLAUDE_MD]: boolean;
   [SettingKey.DIFF_SURFACE]: DiffSurface;
   [SettingKey.BROWSER_DIFF_PRESENTATION]: BrowserDiffPresentation;
   [SettingKey.SHOW_DIFF_IN_IDE]: boolean | null;
@@ -605,8 +622,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   [SettingKey.CHAT_LATEST_PAGES]: 5,
   [SettingKey.CHAT_HISTORY_PAGES]: 5,
   [SettingKey.HIDE_TOOL_CALLS]: false,
+  [SettingKey.INLINE_VISUALS]: true,
   [SettingKey.TRANSCRIPT_VIEW_MODE]: 'normal',
-  [SettingKey.TRANSCRIPT_VIEW_MODE_BY_SESSION]: {},
   [SettingKey.RUN_VIEW_PLACEMENT]: null,
   [SettingKey.INCLUDE_NESTED_SESSIONS]: false,
   [SettingKey.UI_DIRECTION]: UiDirection.LTR,
@@ -618,6 +635,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   [SettingKey.COMPOSER_NEWLINE_SHORTCUT]: null,
   [SettingKey.COMPOSER_NEWLINE_SHORTCUT_CUSTOM]: null,
   [SettingKey.COMPOSER_FOLLOW_UP_BEHAVIOR]: null,
+  [SettingKey.ROTATE_MODEL_SHORTCUT]: null,
+  [SettingKey.ROTATE_MODEL_SHORTCUT_CUSTOM]: null,
   [SettingKey.CONTEXT_BADGE_DISPLAY]: ContextBadgeDisplay.PERCENT,
   [SettingKey.NOTIFICATION_BANNER]: null,
   [SettingKey.NOTIFICATION_SOUND]: null,
@@ -629,6 +648,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   [SettingKey.ALLOW_ALL_COMMANDS_BY_DEFAULT]: false,
   [SettingKey.ATTACH_EDITOR_CONTEXT]: true,
   [SettingKey.AUTO_OPEN_DIFF_ON_PERMISSION]: true,
+  [SettingKey.COMMIT_MESSAGE_INSTRUCTIONS]: null,
+  [SettingKey.COMMIT_MESSAGE_USE_CLAUDE_MD]: false,
   [SettingKey.DIFF_SURFACE]: DiffSurface.IDE,
   [SettingKey.BROWSER_DIFF_PRESENTATION]: BrowserDiffPresentation.NEW_TAB,
   [SettingKey.SHOW_DIFF_IN_IDE]: null,

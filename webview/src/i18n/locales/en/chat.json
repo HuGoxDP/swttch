@@ -88,7 +88,8 @@
         "unsupportedType": "Unsupported file type: {{type}}",
         "tooLarge": "File too large: {{size}}MB (max {{max}}MB)",
         "uploadFailed": "Could not attach “{{name}}”",
-        "dropNotReadable": "Could not read the dropped files. Attach them with the + menu instead."
+        "dropNotReadable": "Could not read the dropped files. Attach them with the + menu instead.",
+        "imageNotReadable": "Could not read the image. Save it as a file and attach it with the + menu."
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "Context {{used}} · The total size shows after the next reply",
       "remaining": "{{percent}}% of context remaining until auto-compact.",
       "clickToCompact": "Click to compact now.",
+      "compactNow": "Compact now",
       "displayLabel": "Badge shows",
       "displayPercent": "Percent",
       "displayTokens": "Tokens",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "Modes",
-      "toSwitch": "to switch"
+      "toSwitch": "to switch",
+      "default": "Default"
     },
     "modelTag": {
       "switchModel": "Switch model ({{hint}})",
+      "switchModelNoHint": "Switch model",
       "setModelNotification": "Set model to {{model}}"
     },
     "placeholder": {
       "queueMessage": "Queue another message...",
       "hint": "@ to reference files, / for commands, !! to insert prompts, @@ to ask another session, {{send}} to send",
       "steerMessage": "Steer the current run...",
-      "followUp": "{{send}} to send, {{queue}} to queue for later"
+      "followUp": "{{send}} to send, {{queue}} to queue for later",
+      "followUpWhenQueue": "{{send}} to queue for later, {{queue}} to steer the current run",
+      "hintShort": "@ to reference files, / for commands, !! to insert prompts, @@ to ask another session",
+      "queueKeyOnly": "{{key}} to queue for later",
+      "steerKeyOnly": "{{key}} to steer the current run"
     },
     "history": {
       "guard": "Press Up again to browse history",
@@ -160,8 +168,9 @@
         "empty": "(empty)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tab to accept)"
+    "inputSuggestion": {
+      "hint": "(Tab to accept)",
+      "accept": "Accept"
     },
     "queuedMessages": {
       "remove": "Remove from queue",
@@ -224,6 +233,7 @@
       "thinking": "Thinking",
       "verbose": "Verbose",
       "setDefault": "Make {{mode}} the default",
+      "defaultBadge": "Default",
       "defaultOffer": {
         "title": "Make {{mode}} your default view?",
         "action": "Make default",
@@ -267,6 +277,33 @@
         "hoursAgo": "{{count}}h ago",
         "minutesAgo": "{{count}}m ago",
         "justNow": "just now"
+      },
+      "projectAccount": {
+        "connected": "This project now uses {{name}}",
+        "pin": "Add to this project and use",
+        "unpin": "Remove from this project",
+        "dialog": {
+          "intro": "Sign in once. Every project that lists this account shares the sign-in; the global login stays as it is.",
+          "start": "Sign in",
+          "waiting": "Waiting for you to sign in",
+          "mismatch": "The browser signed in as {{signedIn}}, not {{account}}. Switch accounts on claude.ai and try again.",
+          "failed": "Could not sign in.",
+          "connectionLost": "The connection was lost. Try again."
+        },
+        "sectionProject": "This project",
+        "sectionOthers": "Other accounts",
+        "badgeApiKey": "API key",
+        "needsLogin": "Sign-in needed",
+        "legacy": "The way project accounts work has changed. Add the account to this project again to sign in.",
+        "apiKey": {
+          "name": "Name",
+          "key": "API key",
+          "save": "Save",
+          "nameTaken": "That name is already a subscription account. Use another name.",
+          "invalidKey": "That does not look like an Anthropic API key.",
+          "invalidName": "That name cannot be used.",
+          "missing": "No key"
+        }
       }
     },
     "sessionDropdown": {
@@ -464,6 +501,15 @@
     "loadingModels": "Loading models…",
     "setModelTo": "Set model to {{model}}"
   },
+  "elicitation": {
+    "title": "{{server}} needs your input",
+    "submit": "Submit",
+    "openLink": "Open link",
+    "decline": "Decline",
+    "cancel": "Cancel",
+    "required": "This field is required.",
+    "invalid": "Enter a valid value."
+  },
   "permissionBanner": {
     "card": {
       "question": "Allow Claude to {{action}}?",
@@ -478,6 +524,9 @@
       "deny": "Deny",
       "alwaysAllow": "Always allow",
       "alwaysAllowHint": "Don’t ask again for this tool",
+      "alwaysCovers": "“Always allow” covers:",
+      "alwaysCoversSession": "“Always allow” lasts for this session and covers:",
+      "everyUseOf": "every use of {{tool}}",
       "allowOnce": "Allow once",
       "allowAndSwitchToAuto": "Allow and switch to Auto",
       "acceptEditsHint": "Switches this session to Accept edits",
@@ -490,6 +539,22 @@
         "default": "Allow all {{tool}} this session",
         "claudeFolder": "Allow edits in this project’s .claude folder this session",
         "claudeUserFolder": "Allow edits in your ~/.claude folder this session"
+      },
+      "ruleScope": {
+        "all": "all {{tool}} commands",
+        "custom": "Custom…",
+        "apply": "Apply",
+        "change": "Change what to allow",
+        "customHint": "* stands for any text. Example: {{example}}",
+        "confirmTitle": "Always allow every {{tool}} command?",
+        "confirmMessage": "Commands that delete or change files will also run without asking.\n\n{{scope}}. You can delete the rule in Settings > Permissions.",
+        "confirmLabel": "Allow"
+      },
+      "keptAllow": {
+        "toolInProject": "Allow all {{tool}} in this project",
+        "rulesInProject": "Allow {{rules}} in this project",
+        "toolEverywhere": "Allow all {{tool}} in all projects",
+        "rulesEverywhere": "Allow {{rules}} in all projects"
       },
       "sessionAllowHint": "Doesn’t ask again until this session ends",
       "sessionAllowEditHint": "Keeps the current mode. Doesn’t ask about edits again until this session ends",
@@ -507,6 +572,12 @@
     "yes": "Yes",
     "no": "No",
     "enableSessionOption": "Enable",
+    "alwaysLabel": {
+      "toolInProject": "Yes, allow all {{tool}} in this project",
+      "rulesInProject": "Yes, allow {{rules}} in this project",
+      "toolEverywhere": "Yes, allow all {{tool}} in all projects",
+      "rulesEverywhere": "Yes, allow {{rules}} in all projects"
+    },
     "allowMcpTool": "Allow {{tool}}?",
     "editWithFile": "Make this edit to {{file}}?",
     "editNoFile": "Make this edit?",
@@ -566,6 +637,10 @@
         "claudeSettings": "Claude settings",
         "pluginSettings": "plugin settings"
       }
+    },
+    "registeredKey": {
+      "title": "The server rejected the API key of the account \"{{name}}\"",
+      "advice": "Check the key and add it again under the same name, or switch to another account."
     }
   },
   "diffCard": {
@@ -1325,10 +1400,11 @@
       "fetched": "Fetched",
       "searchedWeb": "Searched web",
       "stoppedTask": "Stopped task",
-      "ranAgent": "Ran agent",
+      "ranAgent": "Ran subagent",
       "ranWorkflow": "Ran workflow",
       "usedLabel": "Used {{label}}",
-      "ranAgents": "Ran {{count}} agents",
+      "ranAgents": "Ran {{count}} subagents",
+      "runningAgents": "Running {{count}} subagents",
       "view_normal": "Switched to Normal view",
       "view_thinking": "Switched to Thinking view",
       "view_verbose": "Switched to Verbose view",
@@ -1345,7 +1421,8 @@
     },
     "compact": {
       "title": "Compacted session",
-      "saved": "Compacted session · {{tokens}} tokens saved",
+      "saved": "Compacted session · saved {{tokens}} tokens",
+      "from": "Compacted session · from {{tokens}} tokens",
       "notices": "Claude Code notices: {{count}}"
     },
     "userFooter": {
@@ -1355,6 +1432,23 @@
       "forkHint": "Starts a new session from this point. This one stays as it is.",
       "rewindHint": "Puts the files this message and what came after it changed back as they were. The conversation stays.",
       "read": "Read"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} subagents working",
+      "subagents_one": "{{count}} subagent working",
+      "subagents_other": "{{count}} subagents working",
+      "shell": "{{count}} background commands running",
+      "shell_one": "{{count}} background command running",
+      "shell_other": "{{count}} background commands running",
+      "workflow": "{{count}} background workflows running",
+      "workflow_one": "{{count}} background workflow running",
+      "workflow_other": "{{count}} background workflows running",
+      "task": "{{count}} background tasks running",
+      "task_one": "{{count}} background task running",
+      "task_other": "{{count}} background tasks running",
+      "finished": "{{count}} tasks finished",
+      "finished_one": "{{count}} task finished",
+      "finished_other": "{{count}} tasks finished"
     },
     "streaming": {
       "seconds": "{{seconds}}s",
@@ -1369,7 +1463,7 @@
         "fetching": "Fetching",
         "pageScript": "Running page script",
         "command": "Running a command",
-        "agent": "Running an agent"
+        "agent": "Running subagent"
       }
     }
   },

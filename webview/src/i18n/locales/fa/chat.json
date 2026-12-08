@@ -88,7 +88,8 @@
         "unsupportedType": "نوع فایل پشتیبانی نمی‌شود: {{type}}",
         "tooLarge": "فایل بیش از حد بزرگ است: {{size}}MB (حداکثر {{max}}MB)",
         "uploadFailed": "پیوست کردن «{{name}}» ممکن نشد",
-        "dropNotReadable": "خواندن فایل‌های رهاشده ممکن نشد. به‌جای آن از منوی + پیوست کنید."
+        "dropNotReadable": "خواندن فایل‌های رهاشده ممکن نشد. به‌جای آن از منوی + پیوست کنید.",
+        "imageNotReadable": "تصویر خوانده نشد. آن را به‌صورت فایل ذخیره کنید و از منوی + پیوست کنید."
       }
     },
     "contextWindow": {
@@ -96,6 +97,7 @@
       "pending": "زمینه {{used}} · اندازه کل پس از پاسخ بعدی نمایش داده می‌شود",
       "remaining": "{{percent}}٪ از زمینه تا فشرده‌سازی خودکار باقی مانده است.",
       "clickToCompact": "برای فشرده‌سازی اکنون کلیک کنید.",
+      "compactNow": "اکنون فشرده شود",
       "displayLabel": "نشان نمایش می‌دهد",
       "displayPercent": "درصد",
       "displayTokens": "توکن",
@@ -133,17 +135,23 @@
     },
     "modeSelectPanel": {
       "modes": "حالت‌ها",
-      "toSwitch": "برای تغییر"
+      "toSwitch": "برای تغییر",
+      "default": "پیش‌فرض"
     },
     "modelTag": {
       "switchModel": "تغییر مدل ({{hint}})",
+      "switchModelNoHint": "تغییر مدل",
       "setModelNotification": "مدل روی {{model}} تنظیم شد"
     },
     "placeholder": {
       "queueMessage": "پیام دیگری در صف قرار دهید...",
       "hint": "@ برای فایل‌ها، / برای دستورها، !! برای درج پرامپت، @@ برای پرسش از نشست دیگر، {{send}} برای ارسال",
       "steerMessage": "کار فعلی را هدایت کنید...",
-      "followUp": "{{send}} برای ارسال، {{queue}} برای افزودن به صف و ارسال بعدی"
+      "followUp": "{{send}} برای ارسال، {{queue}} برای افزودن به صف و ارسال بعدی",
+      "followUpWhenQueue": "{{send}} برای افزودن به صف و ارسال بعدی، {{queue}} برای تغییر مسیر اجرای فعلی",
+      "hintShort": "@ برای فایل‌ها، / برای دستورها، !! برای درج پرامپت، @@ برای پرسش از نشست دیگر",
+      "queueKeyOnly": "{{key}} برای افزودن به صف و ارسال بعدی",
+      "steerKeyOnly": "{{key}} برای تغییر مسیر اجرای فعلی"
     },
     "history": {
       "guard": "برای مرور تاریخچه دوباره ↑ را بزنید",
@@ -160,8 +168,9 @@
         "empty": "(خالی)"
       }
     },
-    "renameSuggestion": {
-      "hint": "(Tab برای تکمیل)"
+    "inputSuggestion": {
+      "hint": "(Tab برای تکمیل)",
+      "accept": "پذیرفتن"
     },
     "queuedMessages": {
       "remove": "حذف از صف",
@@ -224,6 +233,7 @@
       "thinking": "تفکر",
       "verbose": "مفصل",
       "setDefault": "{{mode}} را پیش‌فرض کن",
+      "defaultBadge": "پیش‌فرض",
       "defaultOffer": {
         "title": "{{mode}} نمای پیش‌فرض شما شود؟",
         "action": "پیش‌فرض شود",
@@ -267,6 +277,33 @@
         "hoursAgo": "{{count}} ساعت پیش",
         "minutesAgo": "{{count}} دقیقه پیش",
         "justNow": "همین الان"
+      },
+      "projectAccount": {
+        "connected": "این پروژه اکنون از {{name}} استفاده می‌کند",
+        "pin": "افزودن به این پروژه و استفاده",
+        "unpin": "حذف از این پروژه",
+        "dialog": {
+          "intro": "فقط یک بار وارد شوید. همه پروژه‌های دارای این حساب از همین ورود استفاده می‌کنند و ورود سراسری تغییر نمی‌کند.",
+          "start": "ورود",
+          "waiting": "در انتظار ورود شما",
+          "mismatch": "مرورگر با {{signedIn}} وارد شد، نه {{account}}. حساب را در claude.ai عوض کنید و دوباره تلاش کنید.",
+          "failed": "ورود ناموفق بود.",
+          "connectionLost": "اتصال قطع شد. دوباره تلاش کنید."
+        },
+        "sectionProject": "این پروژه",
+        "sectionOthers": "حساب‌های دیگر",
+        "badgeApiKey": "کلید API",
+        "needsLogin": "نیاز به ورود",
+        "legacy": "شیوه کار حساب‌های پروژه تغییر کرده است. برای ورود، حساب را دوباره به این پروژه بیفزایید.",
+        "apiKey": {
+          "name": "نام",
+          "key": "کلید API",
+          "save": "ذخیره",
+          "nameTaken": "این نام متعلق به یک حساب اشتراکی است. نام دیگری بنویسید.",
+          "invalidKey": "این شبیه کلید API شرکت Anthropic نیست.",
+          "invalidName": "این نام قابل استفاده نیست.",
+          "missing": "کلید موجود نیست"
+        }
       }
     },
     "sessionDropdown": {
@@ -460,6 +497,15 @@
     "loadingModels": "در حال بارگذاری مدل‌ها…",
     "setModelTo": "مدل روی {{model}} تنظیم شد"
   },
+  "elicitation": {
+    "title": "{{server}} به ورودی شما نیاز دارد",
+    "submit": "ارسال",
+    "openLink": "باز کردن پیوند",
+    "decline": "رد کردن",
+    "cancel": "لغو",
+    "required": "این فیلد الزامی است.",
+    "invalid": "مقدار معتبری وارد کنید."
+  },
   "permissionBanner": {
     "card": {
       "question": "به Claude اجازه می‌دهید {{action}}؟",
@@ -474,6 +520,9 @@
       "deny": "رد کردن",
       "alwaysAllow": "همیشه مجاز",
       "alwaysAllowHint": "دیگر برای این ابزار نپرس",
+      "alwaysCovers": "«همیشه مجاز» شامل این موارد است:",
+      "alwaysCoversSession": "«همیشه مجاز» تا پایان این نشست برقرار است و شامل این موارد است:",
+      "everyUseOf": "هر بار استفاده از {{tool}}",
       "allowOnce": "فقط یک‌بار مجاز",
       "allowAndSwitchToAuto": "مجاز کردن و تغییر به Auto",
       "acceptEditsHint": "این جلسه را به حالت پذیرش ویرایش‌ها تغییر می‌دهد",
@@ -486,6 +535,22 @@
         "default": "همه {{tool}} در این نشست مجاز باشند",
         "claudeFolder": "ویرایش در پوشه ‎.claude‎ این پروژه در این نشست مجاز باشد",
         "claudeUserFolder": "ویرایش در پوشه ‎~/.claude‎ در این نشست مجاز باشد"
+      },
+      "ruleScope": {
+        "all": "همه دستورهای {{tool}}",
+        "custom": "سفارشی…",
+        "apply": "اعمال",
+        "change": "تغییر محدوده اجازه",
+        "customHint": "* به معنای هر متنی است. مثال: {{example}}",
+        "confirmTitle": "همه دستورهای {{tool}} همیشه مجاز باشند؟",
+        "confirmMessage": "دستورهایی که فایل‌ها را حذف یا تغییر می‌دهند هم بدون پرسش اجرا می‌شوند.\n\n{{scope}}. این قاعده را می‌توانید در تنظیمات > مجوزها حذف کنید.",
+        "confirmLabel": "اجازه دادن"
+      },
+      "keptAllow": {
+        "toolInProject": "همه {{tool}} در این پروژه مجاز باشند",
+        "rulesInProject": "{{rules}} در این پروژه مجاز باشد",
+        "toolEverywhere": "همه {{tool}} در همه پروژه‌ها مجاز باشند",
+        "rulesEverywhere": "{{rules}} در همه پروژه‌ها مجاز باشد"
       },
       "sessionAllowHint": "تا پایان این نشست دیگر نمی‌پرسد",
       "sessionAllowEditHint": "حالت فعلی تغییر نمی‌کند. تا پایان این نشست دیگر درباره ویرایش‌ها نمی‌پرسد",
@@ -503,6 +568,12 @@
     "yes": "بله",
     "no": "خیر",
     "enableSessionOption": "فعال‌سازی",
+    "alwaysLabel": {
+      "toolInProject": "بله، همه {{tool}} در این پروژه مجاز باشند",
+      "rulesInProject": "بله، {{rules}} در این پروژه مجاز باشد",
+      "toolEverywhere": "بله، همه {{tool}} در همه پروژه‌ها مجاز باشند",
+      "rulesEverywhere": "بله، {{rules}} در همه پروژه‌ها مجاز باشد"
+    },
     "allowMcpTool": "{{tool}} اجازه داده شود؟",
     "editWithFile": "این ویرایش روی {{file}} اعمال شود؟",
     "editNoFile": "این ویرایش اعمال شود؟",
@@ -562,6 +633,10 @@
         "claudeSettings": "تنظیمات Claude",
         "pluginSettings": "تنظیمات افزونه"
       }
+    },
+    "registeredKey": {
+      "title": "سرور کلید API حساب «{{name}}» را رد کرد",
+      "advice": "کلید را بررسی کنید و دوباره با همان نام اضافه کنید، یا به حساب دیگری بروید."
     }
   },
   "diffCard": {
@@ -1320,10 +1395,11 @@
       "fetched": "دریافت شد",
       "searchedWeb": "جستجوی وب انجام شد",
       "stoppedTask": "وظیفه متوقف شد",
-      "ranAgent": "عامل اجرا شد",
+      "ranAgent": "زیرعامل اجرا شد",
       "ranWorkflow": "گردش‌کار اجرا شد",
       "usedLabel": "{{label}} استفاده شد",
-      "ranAgents": "{{count}} عامل اجرا شد",
+      "ranAgents": "{{count}} زیرعامل اجرا شد",
+      "runningAgents": "{{count}} زیرعامل در حال اجرا",
       "view_normal": "به نمای عادی تغییر کرد",
       "view_thinking": "به نمای تفکر تغییر کرد",
       "view_verbose": "به نمای تفصیلی تغییر کرد",
@@ -1341,6 +1417,7 @@
     "compact": {
       "title": "جلسهٔ فشرده‌شده",
       "saved": "جلسهٔ فشرده‌شده · {{tokens}} توکن صرفه‌جویی شد",
+      "from": "جلسهٔ فشرده‌شده · از {{tokens}} توکن",
       "notices": "اعلان‌های Claude Code: {{count}}"
     },
     "userFooter": {
@@ -1350,6 +1427,23 @@
       "forkHint": "از این نقطه جلسه‌ای تازه شروع می‌کند. این جلسه همان‌طور می‌ماند.",
       "rewindHint": "فایل‌هایی را که از این پیام به بعد تغییر کرده‌اند به حالت آن زمان برمی‌گرداند. گفتگو بدون تغییر می‌ماند.",
       "read": "خوانده‌شده"
+    },
+    "backgroundWork": {
+      "subagents": "{{count}} زیرعامل در حال کار",
+      "subagents_one": "{{count}} زیرعامل در حال کار",
+      "subagents_other": "{{count}} زیرعامل در حال کار",
+      "shell": "{{count}} فرمان پس‌زمینه در حال اجرا",
+      "shell_one": "{{count}} فرمان پس‌زمینه در حال اجرا",
+      "shell_other": "{{count}} فرمان پس‌زمینه در حال اجرا",
+      "workflow": "{{count}} گردش کار پس‌زمینه در حال اجرا",
+      "workflow_one": "{{count}} گردش کار پس‌زمینه در حال اجرا",
+      "workflow_other": "{{count}} گردش کار پس‌زمینه در حال اجرا",
+      "task": "{{count}} کار پس‌زمینه در حال اجرا",
+      "task_one": "{{count}} کار پس‌زمینه در حال اجرا",
+      "task_other": "{{count}} کار پس‌زمینه در حال اجرا",
+      "finished": "{{count}} کار تمام شد",
+      "finished_one": "{{count}} کار تمام شد",
+      "finished_other": "{{count}} کار تمام شد"
     },
     "streaming": {
       "seconds": "{{seconds}} ثانیه",
@@ -1364,7 +1458,7 @@
         "fetching": "در حال دریافت",
         "pageScript": "اجرای اسکریپت صفحه",
         "command": "اجرای دستور",
-        "agent": "اجرای عامل"
+        "agent": "زیرعامل در حال اجرا"
       }
     }
   },

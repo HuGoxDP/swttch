@@ -178,6 +178,10 @@ export enum MessageType {
   GET_CLAUDE_SETTINGS = 'GET_CLAUDE_SETTINGS',
   /** Persist a single Claude Code setting at a given scope. */
   SAVE_CLAUDE_SETTINGS = 'SAVE_CLAUDE_SETTINGS',
+  /** Read the `permissions.allow` rules of each settings file the CLI reads them from, file by file. inbound webview→backend */
+  GET_PERMISSION_RULES = 'GET_PERMISSION_RULES',
+  /** Remove one `permissions.allow` rule from one of those files. inbound webview→backend */
+  DELETE_PERMISSION_RULE = 'DELETE_PERMISSION_RULE',
   /** Read the effective CLAUDE_CONFIG_DIR: active value, per-scope plugin settings, and the value inherited from the environment at startup. inbound webview→backend */
   GET_CLAUDE_CONFIG_DIR = 'GET_CLAUDE_CONFIG_DIR',
   /** Persist CLAUDE_CONFIG_DIR into the plugin settings `env` map at a scope (global/project) and re-apply it. inbound webview→backend */
@@ -380,6 +384,18 @@ export enum MessageType {
   LOGIN = 'LOGIN',
   /** Submit the OAuth code pasted back by the user. */
   SUBMIT_LOGIN_CODE = 'SUBMIT_LOGIN_CODE',
+  /** Read the accounts of the open project (#766). inbound webview→backend */
+  GET_PROJECT_ACCOUNTS = 'GET_PROJECT_ACCOUNTS',
+  /** Use an account in the open project, adding it to the project's list first. inbound webview→backend */
+  SELECT_PROJECT_ACCOUNT = 'SELECT_PROJECT_ACCOUNT',
+  /** Take an account off the open project's list. inbound webview→backend */
+  REMOVE_PROJECT_ACCOUNT = 'REMOVE_PROJECT_ACCOUNT',
+  /** Sign a project account in through the browser. inbound webview→backend */
+  LOGIN_PROJECT_ACCOUNT = 'LOGIN_PROJECT_ACCOUNT',
+  /** Stop the LOGIN_PROJECT_ACCOUNT sign-in this connection has waiting. inbound webview→backend */
+  CANCEL_PROJECT_ACCOUNT = 'CANCEL_PROJECT_ACCOUNT',
+  /** Register an API key under a name. inbound webview→backend */
+  SAVE_API_KEY = 'SAVE_API_KEY',
 
   // -- Diff review (request side) --
   /** Open a proposed diff in the IDE diff viewer. */
@@ -435,6 +451,11 @@ export enum MessageType {
    * instead of asking a question that is already settled.
    */
   PERMISSION_RESOLVED = 'PERMISSION_RESOLVED',
+  /**
+   * inbound webview→backend: the person's answer to an MCP server's input request, as
+   * {controlRequestId, action, content?}. `action` is an ElicitationAction; `content` goes with `accept` of a form (#810).
+   */
+  ELICITATION_RESPONSE = 'ELICITATION_RESPONSE',
   /**
    * Kotlin→Node: a file was saved in the IDE. Sent for every save; the backend
    * decides whether it matters by checking it against the files currently under
@@ -508,6 +529,11 @@ export enum MessageType {
    */
   SAVE_IMAGE = 'SAVE_IMAGE',
   /**
+   * Save a page the webview made (a visual as a file of its own), `{ suggestedName, base64 }`, as SAVE_IMAGE does a
+   * picture. Inbound webview→backend; ACKed with `{ path }` (null when cancelled) or `{ error }`.
+   */
+  SAVE_HTML = 'SAVE_HTML',
+  /**
    * Save a file Claude sent where the person chooses (the host's own save dialog), `{ path, suggestedName }`. The backend
    * copies the file itself, so no bytes travel through the webview.
    * Inbound webview→backend; ACKed with `{ path }` (null when cancelled) or `{ error }`.
@@ -555,6 +581,22 @@ export enum MessageType {
    * to turn it off — issue #333.
    */
   OPEN_DEV_TOOLS = 'OPEN_DEV_TOOLS',
+  /**
+   * webview→backend and Node→Kotlin: ask whether the IDE can open those DevTools
+   * without harm. Answered with `{ available }`: false where opening them would
+   * suspend every embedded browser in the IDE until it restarts (#690).
+   */
+  GET_DEV_TOOLS_AVAILABLE = 'GET_DEV_TOOLS_AVAILABLE',
+  /**
+   * webview→backend and Node→Kotlin: read the IDE keymap's shortcut for "Generate
+   * Commit Message". Answered with a CommitMessageShortcut (#763).
+   */
+  GET_COMMIT_MESSAGE_SHORTCUT = 'GET_COMMIT_MESSAGE_SHORTCUT',
+  /**
+   * webview→backend and Node→Kotlin: set that shortcut in the IDE keymap, or remove
+   * it with null. Answered with the resulting CommitMessageShortcut (#763).
+   */
+  SET_COMMIT_MESSAGE_SHORTCUT = 'SET_COMMIT_MESSAGE_SHORTCUT',
   /** Open a URL in the external browser. */
   OPEN_URL = 'OPEN_URL',
   /** Open the native folder-picker dialog. */
@@ -563,7 +605,7 @@ export enum MessageType {
   LIST_PROJECT_FILES = 'LIST_PROJECT_FILES',
   /** Native multi-file picker. */
   PICK_FILES = 'PICK_FILES',
-  /** One chunk of a file the webview uploads because the browser cannot expose its disk path; the last chunk's ACK carries the saved absolute path. */
+  /** One chunk of a file the webview uploads because the browser cannot expose its disk path; the last chunk's ACK carries the saved absolute path. With `directory: true` it makes an empty folder instead. */
   UPLOAD_FILE_CHUNK = 'UPLOAD_FILE_CHUNK',
   /** Ask what an attachment card can show of a file: its first lines, the picture, or a video's bytes. Answered with kind 'none' when the icon is all there is. */
   GET_FILE_PREVIEW = 'GET_FILE_PREVIEW',
@@ -804,6 +846,24 @@ export enum MessageType {
    * it received it and resolves to `{ status, editedAt }`. inbound webview→backend
    */
   SAVE_COMPOSER_DRAFT = 'SAVE_COMPOSER_DRAFT',
+  /**
+   * The chat view to show a session in (`{ sessionId, workingDir }`). A session shown for the first time keeps the
+   * default in effect then. inbound webview→backend
+   */
+  GET_SESSION_VIEW = 'GET_SESSION_VIEW',
+  /** Keep the chat view a screen switched a session to (`{ sessionId, viewMode }`). Changes no setting. inbound webview→backend */
+  SAVE_SESSION_VIEW = 'SAVE_SESSION_VIEW',
+  /**
+   * The chat screen the user is on (`{ sessionId, workingDir }`, `sessionId` null for a chat not started yet), sent
+   * whenever it gains focus. A change of the default view releases that screen's own view. Not answered.
+   * inbound webview→backend
+   */
+  SET_CURRENT_CHAT = 'SET_CURRENT_CHAT',
+  /**
+   * A session's own chat view was dropped, so it is shown in the default again (`{ sessionId }`). With `sessionId`
+   * null it is for the one screen holding a chat not started yet: its waiting pick is dropped. outbound backend→webview
+   */
+  SESSION_VIEW_DELETED = 'SESSION_VIEW_DELETED',
   /** Another window kept a new composer draft (`{ sessionId, draft, editedAt }`, without picture bytes). outbound backend→webview */
   COMPOSER_DRAFT_CHANGED = 'COMPOSER_DRAFT_CHANGED',
   /** Ask for the newest entries of one session without opening it, as {workingDir, sessionId, limit?}. The reply carries {messages}, the entries exactly as the session's record holds them, so the card of a session another session started can say what that session is doing or did last. It does not subscribe this connection to the session and does not mark it as spawned. inbound webview→backend */

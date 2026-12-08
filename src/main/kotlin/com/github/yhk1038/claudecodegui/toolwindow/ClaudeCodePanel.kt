@@ -18,6 +18,7 @@ import com.github.yhk1038.claudecodegui.hosting.ToolWindowHost
 import com.github.yhk1038.claudecodegui.notifications.JcefRuntimeNotifier
 import com.github.yhk1038.claudecodegui.platform.EditorOpener
 import com.github.yhk1038.claudecodegui.platform.HostAppBundleId
+import com.github.yhk1038.claudecodegui.services.devToolsSuspendsJcef
 import com.github.yhk1038.claudecodegui.services.ClaudeCodeBrowserService
 import com.github.yhk1038.claudecodegui.services.AcceptedRange
 import com.github.yhk1038.claudecodegui.services.DiffService
@@ -1283,12 +1284,15 @@ class ClaudeCodePanel(
         //   3. The webview's drop handler issues NATIVE_DROP_FLUSH, which makes
         //      the backend replay the stashed paths back as NATIVE_DROP_ENTRIES.
         // Net effect: attach happens on drop (not on hover) AND uses real OS
-        // paths. CEF can give only a file's name (macOS); the backend then looks
-        // up the full path before it replays the entry.
+        // paths. CEF can give only a file's name (macOS, and Windows on IDEA
+        // 2024.2). A drag from the IDE itself still has the paths (IdeDragWatch);
+        // otherwise the backend looks them up before it replays the entry.
+        val ideDrag = IdeDragWatch { transferable -> extractDroppedFiles(transferable).map { File(it.path) } }
+        Disposer.register(this, Disposable { ideDrag.dispose() })
         JcefHandlers.onFileDrag(b) { names ->
             logger.debug("[NativeDrop] CefDragHandler.onDragEnter stashing ${names.size} file(s)")
             val files = names.map { name ->
-                val path = cefDraggedPath(name)
+                val path = ideDraggedPath(cefDraggedPath(name), ideDrag.files)
                 val file = File(path)
                 DroppedFile(path, file.isAbsolute && file.isDirectory)
             }
@@ -1306,12 +1310,22 @@ class ClaudeCodePanel(
                 isRedirect: Boolean,
             ): Boolean {
                 val url = request?.url ?: return false
+                // An inline visual may not take its frame, or one it made, to another address: what it
+                // wrote into the address would leave the computer. Cancelled here, because this
+                // browser crashes when a page's own policy is what blocks a frame.
+                if (frame != null && !frame.isMain &&
+                    isVisualLeaving(url, generateSequence(frame) { it.parent }.map { it.name })
+                ) {
+                    // Without the address, which may hold what the visual tried to send.
+                    logger.info("[ClaudeCodePanel] Navigation cancelled: a visual tried to load another address")
+                    return true
+                }
                 // A click that would take the chat tab itself to an outside page
                 // (e.g. a target="_blank" link whose popup never reached
                 // onBeforePopup) goes to the browser instead; the tab only ever
                 // shows our localhost UI. Programmatic loads have no user gesture.
                 if (userGesture && !isRedirect && frame?.isMain == true && isExternalWebUrl(url)) {
-                    logger.info("[ClaudeCodePanel] Navigation blocked (external): $url -> BrowserUtil.browse")
+                    logger.debug("[ClaudeCodePanel] Navigation blocked (external): $url -> BrowserUtil.browse")
                     ApplicationManager.getApplication().invokeLater { BrowserUtil.browse(url) }
                     return true
                 }
@@ -1343,7 +1357,7 @@ class ClaudeCodePanel(
 
                         if (!isLocalhost) {
                             // External URL — open in OS browser
-                            logger.info("[ClaudeCodePanel] Popup blocked (external): $targetUrl -> BrowserUtil.browse")
+                            logger.debug("[ClaudeCodePanel] Popup blocked (external): $targetUrl -> BrowserUtil.browse")
                             BrowserUtil.browse(targetUrl)
                             return@invokeLater
                         }
@@ -1351,11 +1365,11 @@ class ClaudeCodePanel(
                         val path = uri.path ?: "/"
                         when {
                             path == "/sessions/new" || path.startsWith("/sessions/new?") -> {
-                                logger.info("[ClaudeCodePanel] Popup blocked: $targetUrl -> new session tab")
+                                logger.debug("[ClaudeCodePanel] Popup blocked: $targetUrl -> new session tab")
                                 OpenClaudeCodeAction.newTab(project)
                             }
                             else -> {
-                                logger.info("[ClaudeCodePanel] Popup blocked: $targetUrl -> tab at path $path")
+                                logger.debug("[ClaudeCodePanel] Popup blocked: $targetUrl -> tab at path $path")
                                 OpenClaudeCodeAction.openTab(project, path)
                             }
                         }
@@ -1515,7 +1529,7 @@ class ClaudeCodePanel(
         javax.swing.SwingUtilities.invokeLater {
             traverseAndWrap(browserComponent)
             h.imeWorkaroundInstalled = true
-            logger.info("JCEF IME NPE workaround installed")
+            logger.debug("JCEF IME NPE workaround installed")
         }
     }
 
@@ -1771,7 +1785,7 @@ class ClaudeCodePanel(
             )
             h.lafListenerDisposable = parent
             h.lafListenerInstalled = true
-            logger.info("LafManager listener installed for tab: $tabId")
+            logger.debug("LafManager listener installed for tab: $tabId")
         } catch (e: Exception) {
             logger.warn("Failed to install LafManager listener", e)
         }
@@ -1904,8 +1918,11 @@ class ClaudeCodePanel(
         browserComponent.addMouseMotionListener(motionListener)
         Disposer.register(parent, Disposable { browserComponent.removeMouseMotionListener(motionListener) })
 
-        logger.info("OSR repaint nudge installed for tab: $tabId")
+        logger.debug("OSR repaint nudge installed for tab: $tabId")
     }
+
+    private fun devToolsWouldSuspendJcef(): Boolean =
+        devToolsSuspendsJcef(SystemInfo.isWindows, isRemoteJcef = holder?.isOsr == true)
 
     /**
      * Opens the JCEF DevTools window for this panel's webview.
@@ -1919,6 +1936,11 @@ class ClaudeCodePanel(
      * rather than an assertion.
      */
     private fun openJcefDevTools() {
+        // The settings row does not offer the button there; this holds for any other caller.
+        if (devToolsWouldSuspendJcef()) {
+            logger.warn("DevTools not opened: they would suspend every embedded browser in this IDE (#690)")
+            return
+        }
         val browser = holder?.browser
         if (browser == null) {
             logger.warn("Failed to open DevTools: browser is not realized yet")
@@ -2256,8 +2278,8 @@ class ClaudeCodePanel(
     private fun loadWebView(port: Int) {
         loadInFlight = true
         loadStartedAtMs = System.currentTimeMillis()
-        System.err.println("[ClaudeCodePanel] loadWebView called for project: ${project.name}")
-        System.err.println("[ClaudeCodePanel] project.basePath: ${project.basePath}")
+        logger.debug("[ClaudeCodePanel] loadWebView called for project: ${project.name}")
+        logger.debug("[ClaudeCodePanel] project.basePath: ${project.basePath}")
 
         // theme=<light|dark> lets webview/index.html paint the correct surface
         // color before the CSS bundle / React mount, preventing a white flash on
@@ -2295,7 +2317,7 @@ class ClaudeCodePanel(
         )
         // Redact the pairing code (and any token) from any log — they are secrets.
         val loggedUrl = redactUrlSecrets(url)
-        System.err.println("[ClaudeCodePanel] Loading URL: $loggedUrl")
+        logger.debug("[ClaudeCodePanel] Loading URL: $loggedUrl")
         logger.info("Loading WebView from Node.js backend: $loggedUrl")
 
         javax.swing.SwingUtilities.invokeLater {
@@ -2696,14 +2718,14 @@ class ClaudeCodePanel(
                 // An editor that took the file shows it. Some files have none (a PNG when the
                 // image viewer is off, a folder), and the request then does nothing at all.
                 if (asked.await() && virtualFile != null && awaitEditorOpened(virtualFile)) {
-                    logger.info("Opened file: $path${if (line != null && line > 0) ":$line" else ""}")
+                    logger.debug("Opened file: $path${if (line != null && line > 0) ":$line" else ""}")
                     return true
                 }
 
                 // No editor: do what a double-click in the file manager would do.
                 val onDisk = spellings.map { File(it) }.firstOrNull { it.exists() }
                 if (onDisk != null && openWithSystemApp(onDisk)) {
-                    logger.info("No IDE editor for $path; opened it with the system app")
+                    logger.debug("No IDE editor for $path; opened it with the system app")
                     return true
                 }
                 logger.warn("Could not open file: $path (tried: ${spellings.joinToString()})")
@@ -2780,7 +2802,8 @@ class ClaudeCodePanel(
                 newContent: String,
                 toolUseId: String?,
                 sessionId: String?,
-                controlRequestId: String?
+                controlRequestId: String?,
+                sessionAllowHolds: Boolean,
             ) {
                 // Answering happens in the diff window itself, so the review and
                 // the decision sit together. The kept hunk numbers go back and
@@ -2819,8 +2842,11 @@ class ClaudeCodePanel(
                         }
                     } else null
 
-                diffService.openDiffViewer(filePath, oldContent, newContent, toolUseId, onResolve)
-                logger.info("Opened diff viewer: $filePath (toolUseId=$toolUseId)")
+                diffService.openDiffViewer(
+                    filePath, oldContent, newContent, toolUseId, onResolve,
+                    sessionAllowHolds = sessionAllowHolds,
+                )
+                logger.debug("Opened diff viewer: $filePath (toolUseId=$toolUseId)")
             }
 
             override suspend fun applyDiff(
@@ -2859,7 +2885,7 @@ class ClaudeCodePanel(
 
             override suspend fun refreshFiles(paths: List<String>) {
                 diffService.refreshFiles(paths)
-                logger.info("Requested IDE refresh for ${paths.size} file(s)")
+                logger.debug("Requested IDE refresh for ${paths.size} file(s)")
             }
 
             /**
@@ -2903,7 +2929,7 @@ class ClaudeCodePanel(
                         },
                     )
                 }
-                logger.info("Review base changed for $toolUseId ($reason)")
+                logger.debug("Review base changed for $toolUseId ($reason)")
             }
 
             override suspend fun redrawReview(
@@ -2913,7 +2939,7 @@ class ClaudeCodePanel(
                 newContent: String,
             ) {
                 diffService.redrawReview(toolUseId, filePath, oldContent, newContent)
-                logger.info("Redrew review $toolUseId against the current file")
+                logger.debug("Redrew review $toolUseId against the current file")
             }
 
             override suspend fun createSession(workingDir: String) {
@@ -2957,7 +2983,7 @@ class ClaudeCodePanel(
                         ?: ClaudeCodeVirtualFile.DEFAULT_DISPLAY_NAME
                     ClaudeCodeVirtualFile.findExisting(panelId)?.setDisplayName(resolved)
                     ToolWindowHost.relabelTab(project, panelId, resolved)
-                    logger.info("Tab named (panelId=$panelId, name='$name')")
+                    logger.debug("Tab named (panelId=$panelId, name='$name')")
                 }
             }
 
@@ -3010,13 +3036,18 @@ class ClaudeCodePanel(
                 return withTimeoutOrNull(CLIPBOARD_READ_TIMEOUT_MS) { result.await() }
             }
 
-            override suspend fun openDevTools() {
+            override val viewId: String? get() = holder?.viewId
+
+            override suspend fun openDevTools(panelId: String?, viewId: String?) {
                 // Opening the DevTools window touches Swing, so hop to the EDT like
                 // the other UI actions here.
                 ApplicationManager.getApplication().invokeLater {
                     openJcefDevTools()
                 }
             }
+
+            override suspend fun getDevToolsAvailable(panelId: String?, viewId: String?): Boolean =
+                !devToolsWouldSuspendJcef()
 
             override suspend fun openTerminal(workingDir: String) {
                 ApplicationManager.getApplication().invokeLater {
@@ -3034,16 +3065,21 @@ class ClaudeCodePanel(
 
             override suspend fun openUrl(url: String) {
                 BrowserUtil.browse(url)
-                logger.info("Opened URL in browser: $url")
+                logger.debug("Opened URL in browser: $url")
             }
 
-            override suspend fun pickFiles(mode: String, multiple: Boolean): List<String> {
-                val result = CompletableDeferred<List<String>>()
+            override suspend fun pickFiles(mode: String, multiple: Boolean, systemDialogAvailable: Boolean): List<String>? {
+                val result = CompletableDeferred<List<String>?>()
                 ApplicationManager.getApplication().invokeLater {
                     try {
-                        val descriptor = createFileChooserDescriptor(mode, multiple)
-                        val files = FileChooser.chooseFiles(descriptor, project, null)
-                        result.complete(files.map { it.path })
+                        val remoteDevHost = com.github.yhk1038.claudecodegui.remotedev.RemoteDevHost.isRunningAsHost()
+                        if (leavesFileWindowToBackend(systemDialogAvailable, remoteDevHost)) {
+                            result.complete(null)
+                        } else {
+                            val descriptor = createFileChooserDescriptor(mode, multiple)
+                            val files = FileChooser.chooseFiles(descriptor, project, null)
+                            result.complete(files.map { it.path })
+                        }
                     } catch (e: Exception) {
                         logger.warn("Failed to pick files (mode=$mode, multiple=$multiple)", e)
                         // A dialog that could not open is not the same as one the person
@@ -3182,7 +3218,7 @@ class ClaudeCodePanel(
                     // outcome because it describes this IDE, not this one notification.
                     val activateBundleId = HostAppBundleId.get()
                     if (viewing) {
-                        logger.info("Skipping notification (user viewing this session): $title")
+                        logger.debug("Skipping notification (user viewing this session): $title")
                         result.complete(
                             NotificationOutcome(
                                 shown = false,
@@ -3228,7 +3264,7 @@ class ClaudeCodePanel(
                     // banner is replaced rather than stacked (SPEC 2.5).
                     attentionBalloon?.expire()
                     attentionBalloon = notification
-                    logger.info(
+                    logger.debug(
                         "Showed attention notification: $title " +
                             "(ideFocused=$ideFocused, activateBundleId=$activateBundleId)"
                     )
@@ -3310,7 +3346,7 @@ class ClaudeCodePanel(
             return
         }
         val steps = WindowRaisePlan.stepsFor(SystemInfo.isMac, SystemInfo.isLinux)
-        logger.info("focusSession: raising the window, plan=$steps")
+        logger.debug("focusSession: raising the window, plan=$steps")
         WindowRaisePlan.run(
             steps = steps,
             perform = { step -> performRaiseStep(frame, step) },
@@ -3329,7 +3365,7 @@ class ClaudeCodePanel(
                 // stopped the sequence at ASK in the round of review before
                 // this one, so that the two steps that were measured to work
                 // never ran at all.
-                logger.info(
+                logger.debug(
                     "focusSession: tried $step " +
                         "(isActive=${frame.isActive}, state=${frame.state}; " +
                         "isActive does not mean the window is in front)"
@@ -3353,7 +3389,7 @@ class ClaudeCodePanel(
                     // Whether the platform offers the call at all is itself a
                     // finding worth keeping: where it does not, this step is only
                     // toFront(), and toFront() alone raises nothing on Windows.
-                    logger.info("focusSession: APP_REQUEST_FOREGROUND supported=$supported")
+                    logger.debug("focusSession: APP_REQUEST_FOREGROUND supported=$supported")
                     // true: raise every window of this app, not just the frontmost
                     // one, so the project window below is not left behind another.
                     if (supported) desktop.requestForeground(true)
@@ -3378,7 +3414,7 @@ class ClaudeCodePanel(
                         frame.isAlwaysOnTop = false
                     }
                 } else {
-                    logger.info("focusSession: always-on-top is unsupported here; nothing to flicker")
+                    logger.debug("focusSession: always-on-top is unsupported here; nothing to flicker")
                 }
             }
 
@@ -3396,7 +3432,7 @@ class ClaudeCodePanel(
                     // from the half above: without it, a log that ends at the
                     // minimise cannot be told apart from a restore that never ran,
                     // and the difference is a window left minimised.
-                    logger.info("focusSession: restored the window after MINIMISE_CYCLE")
+                    logger.debug("focusSession: restored the window after MINIMISE_CYCLE")
                 }
             }
         }
@@ -3754,6 +3790,28 @@ internal fun resolveFileUriPath(raw: String): String? {
         // Windows: URI.path returns "/C:/..." — strip the leading slash.
         if (path.matches(Regex("^/[A-Za-z]:.*"))) path.substring(1) else path
     }.getOrNull()
+}
+
+/**
+ * Whether the backend should open the window for choosing files or folders instead of the IDE. The backend opens the
+ * operating system's own (Explorer, Finder, the Linux desktop's), the same in every IDE version, where the IDE would
+ * draw its own or, newer ones on Windows, lose the extensions of several picked files. The IDE keeps its window on a
+ * Remote Development host, whose screen the person is not looking at, and where the backend says it cannot open one.
+ */
+internal fun leavesFileWindowToBackend(systemDialogAvailable: Boolean, remoteDevHost: Boolean): Boolean =
+    systemDialogAvailable && !remoteDevHost
+
+/** The name the chat gives the frame a visual is drawn in (the webview's VISUAL_FRAME_NAME). */
+internal const val VISUAL_FRAME_NAME = "ccg-visual-frame"
+
+/**
+ * Whether loading [url] would take an inline visual, or a frame it made, to another address. [frameNames] are the
+ * names of the loading frame and then of each frame around it. The chat's own frame around the visual carries
+ * [VISUAL_FRAME_NAME]; its loads are the chat's, and nothing inside it may go anywhere but what is written in place.
+ */
+internal fun isVisualLeaving(url: String, frameNames: Sequence<String?>): Boolean {
+    if (listOf("about:", "data:", "blob:").any { url.startsWith(it, ignoreCase = true) }) return false
+    return frameNames.drop(1).any { it == VISUAL_FRAME_NAME }
 }
 
 /**

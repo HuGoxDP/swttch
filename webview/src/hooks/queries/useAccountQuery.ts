@@ -76,7 +76,10 @@ export function useAccountQuery(): UseQueryResult<AccountQueryResult, Error> {
         workingDir: workingDirectory ?? undefined,
       })) as RawAccountResponse;
       if (result?.status === 'ok' && result.account) {
-        return { loggedIn: result.account.loggedIn === true, account: result.account };
+        return {
+          loggedIn: result.account.loggedIn === true,
+          account: result.account,
+        };
       }
       // status !== 'ok' → undetermined (transient). Throw so react-query keeps the
       // last known state instead of asserting a logout. (#178)

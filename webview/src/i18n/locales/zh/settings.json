@@ -156,6 +156,10 @@
       "label": "编辑器上下文遵循 .gitignore",
       "description": "启用后,被 .gitignore 忽略的文件内容将不包含在编辑器上下文中——仅发送文件路径。"
     },
+    "promptSuggestions": {
+      "label": "提示建议",
+      "description": "Claude 回复后，在消息框中显示建议的下一条提示。生成建议会略微增加用量。\n键: promptSuggestionEnabled"
+    },
     "fileCheckpointing": {
       "label": "文件检查点",
       "description": "在 Claude 编辑文件之前保存快照，以便代码回退时能够恢复。"
@@ -396,6 +400,10 @@
       "label": "隐藏工具调用",
       "description": "隐藏命令和读取操作的卡片。文件改动、提问和计划仍会显示。"
     },
+    "inlineVisuals": {
+      "label": "对话内可视化",
+      "description": "允许 Claude 直接在对话中生成交互式可视化内容、图表和示意图。"
+    },
     "transcriptViewMode": {
       "label": "对话记录视图",
       "description": "视图模式控制聊天会话记录中显示的详细程度。",
@@ -491,6 +499,10 @@
     "inUse": "使用中",
     "switch": "切换",
     "removeAccount": "移除账户",
+    "removeConfirmTitle": "要移除此账户吗？",
+    "removeConfirmMessage": "将删除 {{account}} 已保存的登录信息，仅使用此账户的项目会被解除绑定。此操作无法撤销。",
+    "more": "更多",
+    "pinned": "本项目",
     "pool": {
       "sectionTitle": "账户池",
       "accountsSectionTitle": "账户",
@@ -539,6 +551,22 @@
     "allowAllCommands": {
       "label": "在所有会话中允许所有命令",
       "description": "每个会话启动时都已开启“在本次会话中允许所有命令”，模型发出的风险警告会在不显示批准面板的情况下被自动批准。每个会话仍可单独关闭。"
+    },
+    "allowedTools": {
+      "label": "允许的工具",
+      "description": "无需提示即批准列出的工具使用\n键: permissions.allow",
+      "source": {
+        "userSettings": "用户设置(所有项目)",
+        "projectSettings": "项目设置",
+        "localSettings": "本地项目设置"
+      },
+      "empty": "还没有允许规则。在权限请求中选择“始终允许”后会添加到这里。",
+      "loading": "正在加载…",
+      "remove": "移除对 {{rule}} 的批准",
+      "confirmTitle": "删除允许规则?",
+      "confirmMessage": "Claude Code 将不再应用此规则。",
+      "confirm": "删除",
+      "unreadable": "无法读取此文件: {{reason}}"
     }
   },
   "about": {
@@ -677,6 +705,11 @@
       "label": "默认模型",
       "description": "新会话使用的默认模型",
       "defaultRecommended": "默认(推荐)",
+      "rotateModel": {
+        "label": "切换到下一个模型的快捷键",
+        "description": "将聊天切换到下一个模型的按键。",
+        "off": "关闭"
+      },
       "syncToDefault": {
         "label": "将模型更改同步到默认设置",
         "description": "切换模型时同时更新 CLI 默认模型，使新会话继续使用该模型——与 CLI 的 /model 行为一致。关闭时更改仅应用于当前会话"
@@ -914,7 +947,43 @@
       "label": "开发者工具",
       "description": "在单独的窗口中打开聊天所用的内置浏览器 DevTools。在 Mac 上也可以按 Cmd+Option+I 打开。",
       "unavailable": "仅在 IDE 内运行时可用。在浏览器中，请使用浏览器自带的开发者工具。",
+      "blockedDialog": {
+        "title": "此 IDE 中无法打开开发者工具窗口",
+        "message": "由于 JetBrains IDE 的缺陷，在此 Windows IDE 中打开开发者工具窗口会使所有 JCEF 界面卡死，包括 Swttch 聊天界面。\n卡死的界面需要完全退出 IDE 并重新启动后才能恢复。\n通过 Registry 启用的右键菜单“Open DevTools”也会以同样方式卡死。",
+        "close": "关闭",
+        "openInBrowser": "在浏览器中打开",
+        "issueLink": "查看 JetBrains 问题",
+        "inspectTitle": "在 Chrome 中检查 IDE 内的 Swttch 界面的方法（不会卡死）",
+        "steps": {
+          "openRegistry": "按 Ctrl+Shift+A，搜索 `Registry` 并打开“Registry…”。",
+          "setPort": "将 `ide.browser.jcef.debug.port` 改为 `9222` 并重启 IDE。",
+          "openChrome": "在 Chrome 地址栏输入 `chrome://inspect/#devices`。",
+          "inspect": "在“localhost:9222”下方的列表中，点击 Swttch 界面的“inspect”。",
+          "restore": "检查完成后，将该值改回 `-1` 并重启 IDE。端口开启期间，本机上的其他程序也可以连接到 IDE 内的界面。"
+        },
+        "browserNote": "如果想不做任何设置快速查看，可以在网页浏览器中重新打开 Swttch 界面。已经发生的错误不会出现在新界面中。"
+      },
       "action": "打开"
+    },
+    "commitMessage": {
+      "sectionTitle": "提交信息",
+      "unavailable": "连接 IDE 后可用。",
+      "instructions": {
+        "label": "附加指令",
+        "description": "应用于 IDE 提交窗口中“Generate Commit Message”的自定义规则，优先于内置规则。",
+        "placeholder": "例如：每条提交信息都以工单号开头。"
+      },
+      "useClaudeMd": {
+        "label": "遵循 CLAUDE.md",
+        "description": "生成提交信息时同时遵循 CLAUDE.md 文件中的指令。可能会多消耗大量 token。"
+      },
+      "shortcut": {
+        "label": "快捷键",
+        "description": "Commit 窗口打开时，运行“Generate Commit Message”，运行时再次按下即可停止。保存在 IDE 的按键映射中，对所有项目生效。",
+        "remove": "移除",
+        "conflicts": "同时分配给：{{actions}}",
+        "failed": "无法保存快捷键。"
+      }
     }
   }
 }

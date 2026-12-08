@@ -2,6 +2,8 @@ import { StringDecoder } from 'string_decoder';
 import { Claude } from '../claude';
 import { buildArtifactEnv } from '../claude-process';
 import { readMergedClaudeSettings } from './claude-settings';
+import { inlineSettingsArg } from './inlineSettingsArg';
+import { logDebug } from '../../logging/log-level';
 
 export interface SlashCommandInfo {
   name: string;
@@ -165,12 +167,12 @@ export async function loadCliConfig(
   }
   const cached = cacheByWorkingDir.get(workingDir);
   if (cached) {
-    console.error('[loadCliConfig] returning cached config for', workingDir);
+    logDebug('[loadCliConfig]', `returning cached config for ${workingDir}`);
     return cached;
   }
   const pending = pendingByWorkingDir.get(workingDir);
   if (pending) {
-    console.error('[loadCliConfig] dedup — waiting for pending request for', workingDir);
+    logDebug('[loadCliConfig]', `dedup — waiting for pending request for ${workingDir}`);
     return pending;
   }
   const promise = loadCliConfigInternal(workingDir);
@@ -198,14 +200,9 @@ export function _resetCliConfigCache(): void {
  * stdout: one measured response was 6.5MB of hook output around a 58KB catalog (#571).
  * `disableAllHooks` is a documented CLI setting, so the catalog stays what a terminal user
  * gets while the hook output is never produced.
- *
- * On Windows the CLI is started through cmd.exe without any quoting of the arguments, which
- * strips unescaped double quotes and would leave invalid JSON. `\"` survives cmd.exe and is
- * turned back into `"` when the launcher splits its command line.
  */
 export function configProbeSettingsArg(platform: NodeJS.Platform = process.platform): string {
-  const json = JSON.stringify({ disableAllHooks: true });
-  return platform === 'win32' ? json.replace(/"/g, '\\"') : json;
+  return inlineSettingsArg({ disableAllHooks: true }, platform);
 }
 
 async function loadCliConfigInternal(workingDir: string): Promise<CliConfigControlResponse | null> {
@@ -262,7 +259,7 @@ async function loadCliConfigInternal(workingDir: string): Promise<CliConfigContr
       const config = parser.push(data);
       if (!config) return;
 
-      console.error('[loadCliConfig] resolved from stdout');
+      logDebug('[loadCliConfig]', 'resolved from stdout');
       Claude.killTree(proc);
       safeResolve(config);
     });
@@ -287,9 +284,9 @@ async function loadCliConfigInternal(workingDir: string): Promise<CliConfigContr
     });
 
     proc.on('close', (code) => {
-      console.error('[loadCliConfig] process closed with code:', code, 'stdout length:', stdoutBytes);
+      logDebug('[loadCliConfig]', `process closed with code: ${code} stdout length: ${stdoutBytes}`);
       const config = parser.end();
-      console.error('[loadCliConfig] close fallback:', config ? 'found' : 'null');
+      logDebug('[loadCliConfig]', `close fallback: ${config ? 'found' : 'null'}`);
       safeResolve(config);
     });
 

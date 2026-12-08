@@ -1,9 +1,12 @@
-import type { Bridge } from './bridge-interface';
+import type { Bridge, ViewAddress } from './bridge-interface';
 import type { HostClipboardContents, NativeDropEntry } from '../core/types';
 import type { WebSocket } from 'ws';
 import { extractRoutingPath, selectRpcClientIndex } from './rpc-routing';
-import { readSettingsFile, readMergedSettings } from '../core/features/settings';
-import { MessageType } from '../shared';
+import { canOpenSystemDialog, pickWithSystemDialog, saveWithSystemDialog } from './system-file-dialog';
+import { writeFile } from 'fs/promises';
+import { isDebugEnabled, logDebug } from '../logging/log-level';
+import { readSettingsFile,readMergedSettings } from '../core/features/settings';
+import { MessageType, type CommitMessageShortcut } from '../shared';
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -38,6 +41,17 @@ interface PendingRequest {
 }
 
 const REQUEST_TIMEOUT_MS = 10_000;
+
+/** The IDE's answer about the commit message shortcut, as the screen reads it. */
+function commitMessageShortcutOf(result: Record<string, unknown>): CommitMessageShortcut {
+  const text = result['text'];
+  const conflicts = result['conflicts'];
+  return {
+    available: true,
+    text: typeof text === 'string' && text !== '' ? text : null,
+    conflicts: Array.isArray(conflicts) ? conflicts.filter((name): name is string => typeof name === 'string') : [],
+  };
+}
 
 /**
  * Methods whose answer arrives only after a person has finished with a dialog.
@@ -168,6 +182,9 @@ export class JetBrainsBridge implements Bridge {
     // failure must not break RPC client registration.
     readSettingsFile()
       .then((settings) => {
+        // A window that has already said which project it serves is told that project's own value by
+        // pushMergedHostMode. This global value must not land after it and overwrite it (#713).
+        if ((this.clientRoots.get(ws) ?? []).length > 0) return;
         const hostMode = typeof settings.hostMode === 'string' ? settings.hostMode : 'editor-tab';
         this.pushHostMode(hostMode, ws);
       })
@@ -279,7 +296,7 @@ export class JetBrainsBridge implements Bridge {
   private request(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     return new Promise<Record<string, unknown>>((resolve, reject) => {
       const client = this.getRpcClient(extractRoutingPath(params));
-      console.error('[node-backend]', `[DEBUG:bridge.request] method=${method}, rpcClients.size=${this.rpcClients.size}, client=${client ? `readyState=${client.readyState}` : 'null'}`);
+      logDebug('[node-backend]', `[DEBUG:bridge.request] method=${method}, rpcClients.size=${this.rpcClients.size}, client=${client ? `readyState=${client.readyState}` : 'null'}`);
       if (!client) {
         reject(new Error(`No RPC client connected — cannot send JSON-RPC request "${method}"`));
         return;
@@ -303,7 +320,9 @@ export class JetBrainsBridge implements Bridge {
         params,
       };
 
-      console.error('[node-backend]', `[DEBUG:bridge.request] sending: ${redactRpcLog(request)}`);
+      if (isDebugEnabled()) {
+        logDebug('[node-backend]', `[DEBUG:bridge.request] sending: ${redactRpcLog(request)}`);
+      }
       client.send(JSON.stringify(request) + '\n');
     });
   }
@@ -340,17 +359,32 @@ export class JetBrainsBridge implements Bridge {
    * A project-scoped save must not reach unrelated projects: flipping the chat
    * host in a window the user never touched is exactly the "my setting changed
    * by itself" symptom of issue #7. With no [projectPath] (a global save) every
-   * client is addressed, as before.
+   * client is addressed, but each window serving a project is told the value that applies
+   * to that project, so a project that chose its own host keeps it (#713).
    */
   pushHostModeForProject(hostMode: string, projectPath?: string): void {
     if (!projectPath) {
-      this.pushHostMode(hostMode);
+      for (const ws of this.rpcClients) {
+        const root = (this.clientRoots.get(ws) ?? [])[0];
+        if (root) this.pushMergedHostMode(ws, root);
+        else this.pushHostMode(hostMode, ws);
+      }
       return;
     }
     for (const ws of this.rpcClients) {
       if ((this.clientRoots.get(ws) ?? []).includes(projectPath)) {
         this.pushHostMode(hostMode, ws);
       }
+    }
+  }
+
+  /**
+   * Re-push the effective hostMode to the windows serving [projectPath]. Used after a project drops its own
+   * `hostMode` (reset to the global one), when there is no new value to carry but the cached one is stale (#713).
+   */
+  refreshHostModeForProject(projectPath: string): void {
+    for (const ws of this.rpcClients) {
+      if ((this.clientRoots.get(ws) ?? []).includes(projectPath)) this.pushMergedHostMode(ws, projectPath);
     }
   }
 
@@ -394,6 +428,7 @@ export class JetBrainsBridge implements Bridge {
     toolUseId?: string;
     sessionId?: string;
     controlRequestId?: string;
+    sessionAllowHolds?: boolean;
   }): Promise<void> {
     await this.request(MessageType.OPEN_DIFF, params);
   }
@@ -471,8 +506,14 @@ export class JetBrainsBridge implements Bridge {
     await this.request(MessageType.OPEN_TERMINAL, { workingDir });
   }
 
-  async openDevTools(): Promise<void> {
-    await this.request(MessageType.OPEN_DEV_TOOLS, {});
+  async openDevTools(view: ViewAddress = {}): Promise<void> {
+    await this.request(MessageType.OPEN_DEV_TOOLS, { ...view });
+  }
+
+  async getDevToolsAvailable(view: ViewAddress = {}): Promise<boolean> {
+    // Addressed like openDevTools, so the tab asked is the one that would open them.
+    const result = await this.request(MessageType.GET_DEV_TOOLS_AVAILABLE, { ...view });
+    return result['available'] !== false;
   }
 
   async openUrl(url: string): Promise<void> {
@@ -483,7 +524,27 @@ export class JetBrainsBridge implements Bridge {
     mode: 'files' | 'folders' | 'both';
     multiple?: boolean;
   }): Promise<{ paths: string[] }> {
-    const result = await this.request(MessageType.PICK_FILES, options as unknown as Record<string, unknown>);
+    const { mode, multiple = true } = options;
+    // Files and folders are picked in the operating system's own window, the one standalone mode
+    // opens, so it looks the same in every IDE version. The IDE answers that the window is this
+    // backend's to open, unless the person cannot see this machine's screen.
+    const systemDialogAvailable = canOpenSystemDialog();
+    const result = await this.request(MessageType.PICK_FILES, { mode, multiple, systemDialogAvailable });
+    if (result['useSystemDialog'] === true) {
+      try {
+        const picked = await pickWithSystemDialog(mode, multiple);
+        if (process.platform !== 'win32') return picked;
+        // Written with forward slashes, as the IDE writes its own paths.
+        return { paths: picked.paths.map((path) => path.replace(/\\/g, '/')) };
+      } catch (err) {
+        console.error('[node-backend]', 'The system file window failed, using the IDE window:', err);
+        return this.pathsOf(await this.request(MessageType.PICK_FILES, { mode, multiple, systemDialogAvailable: false }));
+      }
+    }
+    return this.pathsOf(result);
+  }
+
+  private pathsOf(result: Record<string, unknown>): { paths: string[] } {
     const paths = result['paths'];
     return { paths: Array.isArray(paths) ? (paths as string[]) : [] };
   }
@@ -492,16 +553,41 @@ export class JetBrainsBridge implements Bridge {
     suggestedName: string;
     contents: string;
   }): Promise<{ path: string | null }> {
-    const result = await this.request(
-      MessageType.SAVE_FILE,
-      options as unknown as Record<string, unknown>,
-    );
+    // The same window as standalone mode, for the same reason as pickFiles: the IDE's own save
+    // window is not the operating system's on Windows.
+    const params = { ...options, systemDialogAvailable: canOpenSystemDialog() };
+    const result = await this.request(MessageType.SAVE_FILE, params);
+    if (result['useSystemDialog'] !== true) return this.savedPathOf(result);
+
+    let chosen: string | null;
+    try {
+      chosen = await saveWithSystemDialog(options.suggestedName);
+    } catch (err) {
+      console.error('[node-backend]', 'The system save window failed, using the IDE window:', err);
+      return this.savedPathOf(await this.request(MessageType.SAVE_FILE, { ...params, systemDialogAvailable: false }));
+    }
+    if (chosen === null) return { path: null };
+    await writeFile(chosen, options.contents, 'utf-8');
+    return { path: process.platform === 'win32' ? chosen.replace(/\\/g, '/') : chosen };
+  }
+
+  private savedPathOf(result: Record<string, unknown>): { path: string | null } {
     const path = result['path'];
     return { path: typeof path === 'string' && path !== '' ? path : null };
   }
 
   async updatePlugin(): Promise<void> {
     await this.request(MessageType.UPDATE_PLUGIN, {});
+  }
+
+  async getCommitMessageShortcut(workingDir?: string): Promise<CommitMessageShortcut> {
+    const result = await this.request(MessageType.GET_COMMIT_MESSAGE_SHORTCUT, workingDir ? { workingDir } : {});
+    return commitMessageShortcutOf(result);
+  }
+
+  async setCommitMessageShortcut(shortcut: string | null, workingDir?: string): Promise<CommitMessageShortcut> {
+    const params = workingDir ? { shortcut, workingDir } : { shortcut };
+    return commitMessageShortcutOf(await this.request(MessageType.SET_COMMIT_MESSAGE_SHORTCUT, params));
   }
 
   async requiresRestart(): Promise<boolean> {

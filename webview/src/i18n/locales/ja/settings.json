@@ -156,6 +156,10 @@
       "label": "エディタコンテキストで.gitignoreを尊重",
       "description": "有効にすると、.gitignoreの対象ファイルの内容はエディタコンテキストから除外され、ファイルパスのみが送信されます。"
     },
+    "promptSuggestions": {
+      "label": "プロンプトの提案",
+      "description": "Claude の返信後に、次のプロンプトの候補をメッセージボックスに表示します。候補の生成により、使用量が少し増加します。\nキー: promptSuggestionEnabled"
+    },
     "fileCheckpointing": {
       "label": "ファイルチェックポイント",
       "description": "Claude がファイルを編集する前にスナップショットを保存し、コードの巻き戻しで復元できるようにします。"
@@ -396,6 +400,10 @@
       "label": "ツール呼び出しを隠す",
       "description": "コマンドや読み取りのカードを隠します。ファイルの変更、質問、プランは表示されたままです。"
     },
+    "inlineVisuals": {
+      "label": "チャット内ビジュアライゼーション",
+      "description": "Claude が会話内で直接インタラクティブな可視化、グラフ、図を生成できるようにします。"
+    },
     "transcriptViewMode": {
       "label": "トランスクリプト表示",
       "description": "ビューモードは、チャットトランスクリプトに表示される詳細の量を制御します。",
@@ -491,6 +499,10 @@
     "inUse": "使用中",
     "switch": "切り替え",
     "removeAccount": "アカウントを削除",
+    "removeConfirmTitle": "このアカウントを削除しますか？",
+    "removeConfirmMessage": "{{account}} の保存済みログインを削除し、このアカウント専用にしているプロジェクトを解除します。元に戻せません。",
+    "more": "その他",
+    "pinned": "このプロジェクト",
     "pool": {
       "sectionTitle": "アカウントプール",
       "accountsSectionTitle": "アカウント",
@@ -539,6 +551,22 @@
     "allowAllCommands": {
       "label": "すべてのセッションですべてのコマンドを許可",
       "description": "すべてのセッションが「このセッションですべてのコマンドを許可」をオンにした状態で始まり、モデルが送るリスク警告を承認パネルなしで自動承認します。各セッションで個別にオフにできます。"
+    },
+    "allowedTools": {
+      "label": "許可されたツール",
+      "description": "リストされたツールの使用を確認なしで承認します\nキー: permissions.allow",
+      "source": {
+        "userSettings": "ユーザー設定（すべてのプロジェクト）",
+        "projectSettings": "プロジェクト設定",
+        "localSettings": "ローカルプロジェクト設定"
+      },
+      "empty": "許可ルールはまだありません。権限の確認で「常に許可」を選ぶと、ここに追加されます。",
+      "loading": "読み込み中…",
+      "remove": "{{rule}} の承認を解除",
+      "confirmTitle": "許可ルールを削除しますか？",
+      "confirmMessage": "Claude Code はこのルールを適用しなくなります。",
+      "confirm": "削除",
+      "unreadable": "このファイルを読み込めませんでした: {{reason}}"
     }
   },
   "about": {
@@ -677,6 +705,11 @@
       "label": "デフォルトモデル",
       "description": "新しいセッションのデフォルトモデル",
       "defaultRecommended": "デフォルト(推奨)",
+      "rotateModel": {
+        "label": "次のモデルへのショートカット",
+        "description": "チャットを次のモデルに切り替えるキーです。",
+        "off": "オフ"
+      },
       "syncToDefault": {
         "label": "モデルの変更をデフォルト設定にも反映",
         "description": "モデルを切り替えたときにCLIのデフォルトモデルも更新し、新しいセッションにも引き継がれるようにする — CLIの/modelと同じ動作。オフの場合は現在のセッションのみに適用される"
@@ -914,7 +947,43 @@
       "label": "デベロッパーツール",
       "description": "チャット用の組み込みブラウザの DevTools を別ウィンドウで開きます。Mac では Cmd+Option+I でも開けます。",
       "unavailable": "IDE 内で実行しているときに利用できます。ブラウザでは、ブラウザ自体のデベロッパーツールをご利用ください。",
+      "blockedDialog": {
+        "title": "このIDEでは開発者ツールのウィンドウを開けません",
+        "message": "JetBrains IDEの不具合により、このWindows版IDEで開発者ツールのウィンドウを開くと、Swttchのチャット画面を含むすべてのJCEF画面が停止します。\n停止した画面は、IDEを完全に終了して再起動するまで戻りません。\nRegistryの設定で有効にする右クリックメニュー「Open DevTools」でも同じように停止します。",
+        "close": "閉じる",
+        "openInBrowser": "ブラウザで開く",
+        "issueLink": "JetBrainsの課題を見る",
+        "inspectTitle": "IDE内のSwttch画面をChromeで調べる方法（停止しません）",
+        "steps": {
+          "openRegistry": "Ctrl+Shift+Aを押して`Registry`を検索し、「Registry…」を開きます。",
+          "setPort": "`ide.browser.jcef.debug.port`の値を`9222`に変更してIDEを再起動します。",
+          "openChrome": "Chromeのアドレスバーに`chrome://inspect/#devices`と入力します。",
+          "inspect": "「localhost:9222」の下の一覧で、Swttch画面の「inspect」をクリックします。",
+          "restore": "調査が終わったら値を`-1`に戻してIDEを再起動します。ポートが開いている間は、同じコンピュータの他のプログラムもIDE内の画面に接続できます。"
+        },
+        "browserNote": "設定せずにすぐ確認するには、Swttch画面をWebブラウザで新しく開けます。すでに発生したエラーは新しい画面には表示されません。"
+      },
       "action": "開く"
+    },
+    "commitMessage": {
+      "sectionTitle": "コミットメッセージ",
+      "unavailable": "IDE が接続されているときに利用できます。",
+      "instructions": {
+        "label": "追加の指示",
+        "description": "IDE の Commit ウィンドウの「Generate Commit Message」に適用する独自のルールです。組み込みのルールより優先されます。",
+        "placeholder": "例: すべてのコミットメッセージはチケット番号で始めてください。"
+      },
+      "useClaudeMd": {
+        "label": "CLAUDE.md に従う",
+        "description": "コミットメッセージの作成時に CLAUDE.md の指示にも従います。トークンの消費が大幅に増える場合があります。"
+      },
+      "shortcut": {
+        "label": "ショートカット",
+        "description": "Commit ウィンドウが開いている間、「Generate Commit Message」を実行し、実行中にもう一度押すと中止します。IDE のキーマップに保存され、すべてのプロジェクトに適用されます。",
+        "remove": "削除",
+        "conflicts": "次の操作にも割り当てられています: {{actions}}",
+        "failed": "ショートカットを保存できませんでした。"
+      }
     }
   }
 }

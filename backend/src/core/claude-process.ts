@@ -5,6 +5,7 @@ import { ccgHomeDir } from '../config/ccg-home';
 import type { ConnectionManager } from '../ws/connection-manager';
 import type { Bridge } from '../bridge/bridge-interface';
 import { Claude } from './claude';
+import { accountSpawnKey, readSelectedAccount } from './features/project-account-store';
 import { triggerCliAutoUpdate } from './cli-auto-update';
 import { diagnoseAuthError, authFailureDetail } from './features/auth-diagnosis';
 import { watchReviewBase } from './features/reviewBaseWatch';
@@ -19,11 +20,12 @@ import { restoreSchedulesForSession } from './features/scheduled-messages';
 import { takeMessagesForFinishedTurn, clearMessagesForSession } from './features/afterTurn';
 import { dequeueNextMessage, getQueuedMessages, clearQueuedMessages } from './features/messageQueue';
 import { rememberPreview, resolveDiffPreview } from './features/diffPreview';
-import { readMergedSettings, readSettingsFile } from './features/settings';
+import { readMergedSettings } from './features/settings';
+import { readSessionView } from './features/sessionViews';
 import { readMergedClaudeSettings } from './features/claude-settings';
 import { readLastRecordedSend } from './features/lastRecordedSend';
 import { readLastRecordedEffort } from './features/lastRecordedEffort';
-import { cliTakesEffortFlag } from './features/cli-flag-support';
+import { cliTakesEffortFlag, cliTakesPromptSuggestionsFlag } from './features/cli-flag-support';
 import { findLiveCliForSession, isValidSessionId, killRegisteredCli, registerCliProcess, unregisterCliProcess } from './cli-registry';
 import { settleControlResponse } from './control-response-waiter';
 import { isDebugEnabled, logDebug } from '../logging/log-level';
@@ -41,9 +43,11 @@ import {
   writeSessionGrantSettings,
 } from './features/sessionGrants';
 import { homedir } from 'os';
-import { MessageType, SessionActivity, type WorkflowTask } from '../shared';
-import { ingestRateLimitWindows } from './handlers/getUsage';
+import { MessageType, SessionActivity, claudeFolderOf, sessionAllowHolds, type WorkflowTask, ANSWERED_CONTROL_REQUEST_SUBTYPES } from '../shared';
+import { ingestRateLimitWindows, streamUsageWindows } from './handlers/getUsage';
+import { ingestAccountUsage } from './features/project-account-usage';
 import { SESSION_MCP_AREAS, resolveInstalledSessionMcp, type InstalledSessionMcp } from './session-mcp';
+import { inlineVisualCliConfig } from './inline-visuals/cli-config';
 import { announceSessionsUpdated } from './features/sessionsUpdated';
 import { recordMcpWatch, whenMcpContainersReclaimed } from './mcp-container-reclaimer';
 
@@ -94,6 +98,11 @@ export function isWorkflowRunning(sessionId: string, toolUseId: string): boolean
 /** The running task as the live stream has it, if any (see WorkflowProgressTracker.liveTask). */
 export function getLiveWorkflowTask(sessionId: string, toolUseId: string): WorkflowTask | undefined {
   return peekWorkflowTracker()?.liveTask(sessionId, toolUseId);
+}
+
+/** Keep a loaded session's agents, so resuming one joins its task (see WorkflowProgressTracker.rememberAgents). */
+export function rememberWorkflowAgents(connections: ConnectionManager, sessionId: string, tasks: WorkflowTask[]): void {
+  getWorkflowTracker(connections).rememberAgents(sessionId, tasks);
 }
 
 // InputMode -> CLI --permission-mode flag mapping
@@ -226,15 +235,10 @@ export function resolveThinkingDisplayFlag(settings: Record<string, unknown>, wa
 }
 
 /**
- * Whether the chat view this session is shown in draws thinking: the view picked for the session itself, or, when
- * none was, the one picked for all chats. `classic` and no pick at all draw none.
+ * Whether the chat view this session is in draws thinking. `classic` and an unknown view draw none.
  */
-export function viewModeShowsThinking(ownSettings: Record<string, unknown>, sessionId: string): boolean {
-  const bySession = ownSettings.transcriptViewModeBySession;
-  const picked =
-    bySession && typeof bySession === 'object' ? (bySession as Record<string, unknown>)[sessionId] : undefined;
-  const mode = picked ?? ownSettings.transcriptViewMode;
-  return mode === 'thinking' || mode === 'verbose';
+export function viewModeShowsThinking(view: string | null): boolean {
+  return view === 'thinking' || view === 'verbose';
 }
 
 /**
@@ -250,6 +254,7 @@ export function buildClaudeArgs(
   model?: string,
   effortLevel?: string,
   thinkingDisplay?: string,
+  promptSuggestions?: boolean,
 ): string[] {
   const args: string[] = [
     '-p',
@@ -296,6 +301,13 @@ export function buildClaudeArgs(
   // See resolveThinkingDisplayFlag.
   if (thinkingDisplay) {
     args.push('--thinking-display', thinkingDisplay);
+  }
+
+  // Ask for a `prompt_suggestion` after each answer, with the documented flag. It only
+  // asks: the CLI's own `promptSuggestionEnabled` setting outranks it, so a user who
+  // turned suggestions off, in the terminal or here, gets none.
+  if (promptSuggestions) {
+    args.push('--prompt-suggestions', 'true');
   }
 
   return args;
@@ -552,9 +564,25 @@ export function buildSessionMcpArgs(
   inherited: NodeJS.ProcessEnv,
   sessionId: string,
   installed?: InstalledSessionMcp | null,
+  // Servers of this backend's own (inline visuals), written into the same config.
+  ownServers: Record<string, unknown> = {},
 ): string[] {
+  const mcpServers: Record<string, unknown> = {
+    ...ownServers,
+    ...sessionMcpServers(inherited, sessionId, installed),
+  };
+  if (Object.keys(mcpServers).length === 0) return [];
+  const configPath = writeSessionMcpConfig(inherited, sessionId, { mcpServers });
+  return configPath ? ['--mcp-config', configPath] : [];
+}
+
+function sessionMcpServers(
+  inherited: NodeJS.ProcessEnv,
+  sessionId: string,
+  installed?: InstalledSessionMcp | null,
+): Record<string, unknown> {
   const bin = inherited.SWTTCH_SESSION_MCP_BIN || installed?.entry;
-  if (!bin) return [];
+  if (!bin) return {};
   const nodeCommand = inherited.SWTTCH_SESSION_MCP_BIN
     ? inherited.SWTTCH_SESSION_MCP_NODE || 'node'
     : process.execPath;
@@ -564,7 +592,7 @@ export function buildSessionMcpArgs(
       : [...SESSION_MCP_AREAS]
     : installed!.areas;
   const areas = requested.filter((a) => /^[a-z][a-z0-9_]*$/.test(a));
-  if (areas.length === 0) return [];
+  if (areas.length === 0) return {};
   const env: Record<string, string> = { SWTTCH_SESSION_ID: sessionId };
   if (inherited.CCG_HOME) env.CCG_HOME = inherited.CCG_HOME;
   if (inherited.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = inherited.CLAUDE_CONFIG_DIR;
@@ -578,8 +606,7 @@ export function buildSessionMcpArgs(
       env,
     };
   }
-  const configPath = writeSessionMcpConfig(inherited, sessionId, { mcpServers });
-  return configPath ? ['--mcp-config', configPath] : [];
+  return mcpServers;
 }
 
 /**
@@ -615,7 +642,7 @@ function writeSessionMcpConfig(
     writeFileSync(file, JSON.stringify(config), 'utf8');
     return file;
   } catch (err) {
-    console.error('[node-backend]', 'Starting without the session MCP, its config was not written:', err);
+    console.error('[node-backend]', 'Starting without our MCP servers, their config was not written:', err);
     return null;
   }
 }
@@ -772,6 +799,13 @@ export function needsRestartForEffort(
  * [needsRestartForEffort] answers "restart" until the process is respawned.
  */
 export const EFFORT_LEVEL_UNKNOWN = '<unknown>';
+
+/**
+ * The CLI's `promptSuggestionEnabled` setting as it applies here: on unless it says `false`.
+ */
+export function resolvePromptSuggestionEnabled(settings: Record<string, unknown>): boolean {
+  return settings.promptSuggestionEnabled !== false;
+}
 
 /**
  * Whether the session's live CLI has to be restarted so the next message runs
@@ -942,8 +976,10 @@ export async function ensureClaudeProcess(
   );
   const thinkingDisplay = resolveThinkingDisplayFlag(
     claudeSettings,
-    viewModeShowsThinking(await readSettingsFile().catch(() => ({})), targetSessionId),
+    viewModeShowsThinking(await readSessionView(targetSessionId, workingDir).catch(() => null)),
   );
+
+  const promptSuggestionEnabled = resolvePromptSuggestionEnabled(claudeSettings);
 
   const existingSession = connections.getSession(targetSessionId);
   if (existingSession?.process) {
@@ -964,8 +1000,21 @@ export async function ensureClaudeProcess(
     const modeChanged = needsRestartForMode(liveMode, inputMode);
     const effortChanged = needsRestartForEffort(liveEffort, effortLevel);
     const thinkingDisplayChanged = needsRestartForThinkingDisplay(liveThinkingDisplay, thinkingDisplay);
-    if (!modeChanged && !effortChanged && !thinkingDisplayChanged) {
-      console.error(
+    // A running CLI also keeps the `promptSuggestionEnabled` it started under, and goes on writing suggestions
+    // (and spending usage on them) after the user turns them off (measured on CLI 2.1.332). Nothing is worth
+    // cutting off for this one, so it waits for a moment when the CLI has nothing in hand.
+    const promptSuggestionChanged =
+      connections.getPromptSuggestionEnabled(targetSessionId) !== promptSuggestionEnabled &&
+      connections.isSafeToRestart(targetSessionId) &&
+      !peekWorkflowTracker()?.hasRunning(targetSessionId);
+    // The account is given to the CLI at start, so a running one keeps answering as the old account (#766).
+    // Like the setting above, it waits until nothing is in the CLI's hands.
+    const accountChanged =
+      connections.getAccountSpawnKey(targetSessionId) !== accountSpawnKey(workingDir) &&
+      connections.isSafeToRestart(targetSessionId) &&
+      !peekWorkflowTracker()?.hasRunning(targetSessionId);
+    if (!modeChanged && !effortChanged && !thinkingDisplayChanged && !promptSuggestionChanged && !accountChanged) {
+      logDebug(
         '[node-backend]',
         `Reusing existing process for session ${targetSessionId} (PID: ${existingSession.process.pid})`,
       );
@@ -978,6 +1027,8 @@ export async function ensureClaudeProcess(
       modeChanged && `permission mode (${liveMode} -> ${inputMode})`,
       effortChanged && `effort level (${liveEffort} -> ${effortLevel ?? null})`,
       thinkingDisplayChanged && `thinking display (${liveThinkingDisplay} -> ${thinkingDisplay ?? null})`,
+      accountChanged && 'account',
+      promptSuggestionChanged && `prompt suggestions (${!promptSuggestionEnabled} -> ${promptSuggestionEnabled})`,
     ].filter(Boolean);
     console.error(
       '[node-backend]',
@@ -1028,13 +1079,23 @@ export async function ensureClaudeProcess(
   console.error('[node-backend]', `Working directory: ${workingDir}`);
   console.error('[node-backend]', `Session: ${targetSessionId} (${sessionFlag})`);
 
-  const args = buildClaudeArgs(sessionFlag, targetSessionId, inputMode, model, effortLevel, thinkingDisplay);
+  const args = buildClaudeArgs(
+    sessionFlag, targetSessionId, inputMode, model, effortLevel, thinkingDisplay, await cliTakesPromptSuggestionsFlag(),
+  );
   // An installed-and-enabled session MCP is looked up per spawn: the setting is the user's, and a
   // change must apply to the next CLI that starts without restarting this backend.
   const installedSessionMcp = process.env.SWTTCH_SESSION_MCP_BIN
     ? null
     : await resolveInstalledSessionMcp(workingDir).catch(() => null);
-  args.push(...buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp));
+  // Read per spawn, like the session MCP above. A settings file that cannot be read leaves the default, on.
+  const visualsEnabled = await readMergedSettings(workingDir)
+    .then(({ settings }) => settings.inlineVisuals !== false)
+    .catch(() => true);
+  const visuals = inlineVisualCliConfig(process.env, visualsEnabled);
+  const mcpArgs = buildSessionMcpArgs(process.env, targetSessionId, installedSessionMcp, visuals?.mcpServers);
+  // Leave to use the tools is given only where the server that has them was handed over.
+  if (visuals && mcpArgs.length > 0) args.push(...visuals.args);
+  args.push(...mcpArgs);
   args.push(...buildSessionGrantArgs(process.env, targetSessionId, Claude.command));
   const mcpConfigOwner = Symbol(targetSessionId);
   sessionMcpOwners.set(targetSessionId, mcpConfigOwner);
@@ -1123,6 +1184,8 @@ export async function ensureClaudeProcess(
   // Same for the thinking display: `--thinking-display` holds for the life of the
   // process, so a later spawn compares against what this one started under.
   connections.setThinkingDisplay(targetSessionId, thinkingDisplay ?? null);
+  connections.setPromptSuggestionEnabled(targetSessionId, promptSuggestionEnabled);
+  connections.setAccountSpawnKey(targetSessionId, accountSpawnKey(workingDir));
   // Remember which saved account this process authenticated as. The credential slot
   // is shared backend-wide, so by the time this session hits a usage limit the
   // registry may name a different account entirely — one another session switched
@@ -1130,7 +1193,8 @@ export async function ensureClaudeProcess(
   // Best-effort: a registry that cannot be read leaves the record null, and recovery
   // falls back to the registry exactly as it did before.
   try {
-    connections.setAccountId(targetSessionId, (await readRegistry()).current);
+    // A project's own account is known by its listed name (#766).
+    connections.setAccountId(targetSessionId, readSelectedAccount(workingDir)?.name || (await readRegistry()).current);
   } catch {
     connections.setAccountId(targetSessionId, null);
   }
@@ -1352,12 +1416,10 @@ export function sendMessageToProcess(
       ...(messageUuid ? { uuid: messageUuid } : {}),
     }) + '\n';
 
-  // The size is the part worth keeping by default: it says a turn started and how
-  // big it was, without putting what the user typed on disk. The 200-character cap
-  // below already kept base64 from flooding the file, but a prompt's opening 200
-  // characters are still the prompt — issue #477 asked us to stop writing those in
-  // plaintext, so the preview moved behind CCG_LOG_LEVEL=debug.
-  console.error('[node-backend]', `Sending to stdin: ${stdinMessage.length} bytes`);
+  // Both lines are DEBUG. The size says a turn started and how big it was; the
+  // preview is the opening of what the user typed, which issue #477 asked us to
+  // stop writing in plaintext by default.
+  logDebug('[node-backend]', `Sending to stdin: ${stdinMessage.length} bytes`);
   if (isDebugEnabled()) {
     const logPreview = stdinMessage.length > 200
       ? stdinMessage.substring(0, 200) + `... (${stdinMessage.length} bytes total)`
@@ -1402,7 +1464,7 @@ export function sendInterruptToProcess(
       request: { subtype: 'interrupt' },
     }) + '\n';
 
-  console.error('[node-backend]', `Sending interrupt to stdin: ${stdinMessage.trimEnd()}`);
+  logDebug('[node-backend]', `Sending interrupt to stdin: ${stdinMessage.trimEnd()}`);
   session.process.stdin.write(stdinMessage);
   return true;
 }
@@ -1431,7 +1493,7 @@ export function sendToolResultToProcess(
   const logPreview = stdinMessage.length > 200
     ? stdinMessage.substring(0, 200) + `... (${stdinMessage.length} bytes total)`
     : stdinMessage.trimEnd();
-  console.error('[node-backend]', `Sending tool_result to stdin: ${logPreview}`);
+  logDebug('[node-backend]', `Sending tool_result to stdin: ${logPreview}`);
   session.process.stdin.write(stdinMessage);
   return true;
 }
@@ -1458,7 +1520,7 @@ export function sendSetModelToProcess(
       request: { subtype: 'set_model', model },
     }) + '\n';
 
-  console.error('[node-backend]', `Sending set_model "${model}" to stdin`);
+  logDebug('[node-backend]', `Sending set_model "${model}" to stdin`);
   session.process.stdin.write(stdinMessage);
   return true;
 }
@@ -1507,7 +1569,7 @@ export function sendSetPermissionModeToProcess(
   if (!session?.process?.stdin?.writable) {
     // Not an error: with no live CLI there is nothing to switch, and the mode
     // the webview holds will be passed as `--permission-mode` on the next spawn.
-    console.error(
+    logDebug(
       '[node-backend]',
       `No live CLI for session ${sessionId}; "${inputMode}" applies at next spawn`,
     );
@@ -1521,7 +1583,7 @@ export function sendSetPermissionModeToProcess(
       request: { subtype: 'set_permission_mode', mode: cliFlag },
     }) + '\n';
 
-  console.error('[node-backend]', `Sending set_permission_mode "${cliFlag}" to stdin`);
+  logDebug('[node-backend]', `Sending set_permission_mode "${cliFlag}" to stdin`);
   session.process.stdin.write(stdinMessage);
   return true;
 }
@@ -1557,7 +1619,7 @@ export function sendControlRequestToProcess(
       request,
     }) + '\n';
 
-  console.error(
+  logDebug(
     '[node-backend]',
     `Sending control_request "${String(request.subtype)}" to stdin (request_id: ${requestId})`,
   );
@@ -1589,7 +1651,7 @@ export function sendControlResponseToProcess(
   const logPreview = stdinMessage.length > 200
     ? stdinMessage.substring(0, 200) + `... (${stdinMessage.length} bytes total)`
     : stdinMessage.trimEnd();
-  console.error('[node-backend]', `Sending control_response to stdin: ${logPreview}`);
+  logDebug('[node-backend]', `Sending control_response to stdin: ${logPreview}`);
   session.process.stdin.write(stdinMessage);
   connections.forgetOpenRequest(sessionId, response.request_id);
   recordSessionGrants(sessionId, response);
@@ -1635,6 +1697,7 @@ function maybeOpenPermissionDiff(
     toolInput,
     toolUseId,
     controlRequestId: String(event.request_id ?? ''),
+    request,
     connections,
   }).catch((err) => {
     console.error('[node-backend]', 'Permission diff preview failed:', err);
@@ -1657,6 +1720,8 @@ export async function preparePermissionReview(params: {
   toolInput: Record<string, unknown>;
   toolUseId: string | undefined;
   controlRequestId: string;
+  /** The `can_use_tool` request as the CLI sent it; decides whether the review offers "Allow all edits" (#777). */
+  request?: Record<string, unknown>;
   /**
    * Who to tell when the reviewed file moves while the question is open (#359).
    * Optional so the existing tests, which only assert what gets stored and
@@ -1684,6 +1749,10 @@ export async function preparePermissionReview(params: {
       toolName: params.toolName,
       sessionId: params.sessionId,
       controlRequestId: params.controlRequestId,
+      sessionAllowHolds: sessionAllowHolds(
+        params.request,
+        claudeFolderOf(params.toolName, params.toolInput, params.workingDir, process.env.HOME ?? process.env.USERPROFILE ?? homedir()),
+      ),
     });
 
     // Watch from the moment the review exists, so a change that lands while the
@@ -1781,7 +1850,7 @@ function handleStreamEvent(
   // actually out of plan — the "Plan Mode turns itself off" report (#172).
   const reportedMode = readReportedMode(event);
   if (reportedMode && reportedMode !== connections.getInputMode(targetSessionId)) {
-    console.error(
+    logDebug(
       '[node-backend]',
       `CLI reports permission mode "${reportedMode}" for session ${targetSessionId} ` +
         `(was "${connections.getInputMode(targetSessionId)}")`,
@@ -1965,11 +2034,18 @@ function handleStreamEvent(
   // current through a conversation without spending a request on it, and a request not
   // made is a request that cannot be rate limited. The event is still forwarded below
   // exactly as it arrived; this only takes a copy.
+  // Each account's windows go to that account's numbers only (#766): the one this process was
+  // started as, which is not always the one the project has selected by now.
   if (event.type === 'rate_limit_event') {
     const info = event.rate_limit_info as { unifiedWindows?: unknown } | undefined;
-    void ingestRateLimitWindows(info?.unifiedWindows).catch((err) => {
-      console.error('[node-backend]', `Failed to absorb rate_limit_event: ${String(err)}`);
-    });
+    const selected = readSelectedAccount(workingDir);
+    if (!selected) {
+      void ingestRateLimitWindows(info?.unifiedWindows).catch((err) => {
+        console.error('[node-backend]', `Failed to absorb rate_limit_event: ${String(err)}`);
+      });
+    } else if (selected.kind === 'subscription') {
+      ingestAccountUsage(connections.getAccountId(targetSessionId) ?? selected.name, streamUsageWindows(info?.unifiedWindows));
+    }
   }
 
   // A request the session already granted is answered now. The screens hear that it is settled BEFORE they get the
@@ -1982,16 +2058,38 @@ function handleStreamEvent(
     });
   }
 
+  // A request this app has no way to answer is refused at once: the CLI waits for an answer to every request it makes,
+  // so silence would leave the turn running with nothing on screen (#810).
+  const refusedSubtype = unansweredSubtype(event);
+  if (refusedSubtype !== null) {
+    console.error('[node-backend]', `Refusing unsupported control_request "${refusedSubtype}" for ${targetSessionId}`);
+    sendControlResponseToProcess(connections, targetSessionId, {
+      subtype: 'error',
+      request_id: event.request_id,
+      error: `Unsupported control request subtype: ${refusedSubtype}`,
+    });
+  }
+
   // Keep the CLI's open questions so a screen that attaches later can answer them
   // (see SessionRecord.openRequests). Read-only: the event is still forwarded below.
-  if (event.type === 'control_request' && !answeredHere) {
+  if (event.type === 'control_request' && !answeredHere && refusedSubtype === null) {
     connections.rememberOpenRequest(targetSessionId, event);
   } else if (event.type === 'control_cancel_request') {
     connections.forgetOpenRequest(targetSessionId, event.request_id);
+  } else if (event.type === 'system' && event.subtype === 'elicitation_complete') {
+    // The server says the input it asked for has arrived another way (a sign-in in the browser): nothing to ask now.
+    connections.forgetElicitation(targetSessionId, event.mcp_server_name, event.elicitation_id);
   }
 
   // 모든 CLI 이벤트를 있는 그대로 전달 — 타입별 분기/가공 없음
   connections.broadcastToSession(targetSessionId, MessageType.CLI_EVENT, event);
+}
+
+/** The subtype of a `control_request` nothing here will answer, or null for every other event. */
+function unansweredSubtype(event: Record<string, unknown>): string | null {
+  if (event.type !== 'control_request') return null;
+  const subtype = (event.request as Record<string, unknown> | undefined)?.subtype;
+  return typeof subtype === 'string' && !ANSWERED_CONTROL_REQUEST_SUBTYPES.includes(subtype) ? subtype : null;
 }
 
 /**
