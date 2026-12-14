@@ -293,6 +293,8 @@ export enum MessageType {
   GET_USAGE = 'GET_USAGE',
   /** Run `claude -p "/usage"` and return its raw report text for the usage modal. inbound webview→backend */
   GET_USAGE_REPORT = 'GET_USAGE_REPORT',
+  /** Run `claude -p "/context"` in a working directory and return its raw stdout (cached, de-duplicated). inbound webview→backend */
+  GET_CONTEXT_REPORT = 'GET_CONTEXT_REPORT',
   /** Install the ccb CLI (npm i -g @swttch/extend-kit) that backs the usage panel. inbound webview→backend */
   INSTALL_CCB = 'INSTALL_CCB',
   /** Remove @swttch/extend-kit with the manager that installed it. inbound webview→backend */

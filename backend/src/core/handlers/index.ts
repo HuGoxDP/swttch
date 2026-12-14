@@ -78,6 +78,7 @@ import { deleteProjectHandler } from './deleteProject';
 import { setProjectMetaHandler } from './projectMeta';
 import { getUsageHandler } from './getUsage';
 import { getUsageReportHandler } from './getUsageReport';
+import { getContextReportHandler } from './getContextReport';
 import { getAllUsageHandler } from './getAllUsage';
 import { openFileHandler } from './openFile';
 import { openFileWithSystemAppHandler, revealFileHandler } from './fileActions';
@@ -450,6 +451,9 @@ export async function handleMessage(
       break;
     case MessageType.GET_USAGE_REPORT:
       await getUsageReportHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.GET_CONTEXT_REPORT:
+      await getContextReportHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.GET_ALL_USAGE:
       await getAllUsageHandler(connectionId, message, connections, bridge);
