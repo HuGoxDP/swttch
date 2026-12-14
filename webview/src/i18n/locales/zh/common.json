@@ -117,6 +117,7 @@
     "list": {
       "noServersConfigured": "尚未配置 MCP 服务器。",
       "addOne": "添加一个",
+      "toolCost": "{{count}} 个工具 · {{tokens}} 个 token",
       "scope": {
         "project": "项目",
         "local": "本地",

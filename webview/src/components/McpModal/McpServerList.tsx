@@ -2,11 +2,14 @@ import { useMemo } from 'react';
 import { McpServer, McpServerScope, McpServerStatus } from '@/shared';
 import { useTranslation } from '@/i18n';
 import { McpStatusBadge } from './McpStatusBadge';
+import { mcpServerKey, type ServerToolCost } from './toolCost';
 
 interface Props {
   servers: McpServer[];
   /** Global config path (~/.claude.json or $CLAUDE_CONFIG_DIR/.claude.json) backing user/local scopes. */
   configPath?: string;
+  /** Per-server tool cost from the `/context` report. Null/absent (report failed or not requested): no cost shown. A server missing from a present map shows "—". */
+  toolCost?: ReadonlyMap<string, ServerToolCost> | null;
   onSelect: (name: string) => void;
 }
 
@@ -44,7 +47,8 @@ function scopeSource(scope: string, configPath: string): { short: string; full: 
 
 export function McpServerList(props: Props) {
   const { t } = useTranslation('common');
-  const { servers, configPath = '~/.claude.json', onSelect } = props;
+  const costLabel = (c: ServerToolCost | undefined) => (c ? t('mcpModal.list.toolCost', { count: c.count, tokens: c.tokens }) : '—');
+  const { servers, configPath = '~/.claude.json', toolCost, onSelect } = props;
 
   const groups = useMemo(() => {
     const map = new Map<string, McpServer[]>();
@@ -100,7 +104,14 @@ export function McpServerList(props: Props) {
                 onClick={() => onSelect(server.name)}
               >
                 <span className="text-sm text-text-primary font-mono truncate me-3">{server.name}</span>
-                <McpStatusBadge status={server.status} />
+                <span className="flex items-center gap-2 flex-shrink-0">
+                  {toolCost && (
+                    <span className="text-xs text-text-tertiary" dir="ltr" data-testid="mcp-tool-cost">
+                      {costLabel(toolCost.get(mcpServerKey(server.name)))}
+                    </span>
+                  )}
+                  <McpStatusBadge status={server.status} />
+                </span>
               </button>
             ))}
           </div>

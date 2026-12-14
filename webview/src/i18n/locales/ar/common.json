@@ -121,6 +121,7 @@
     "list": {
       "noServersConfigured": "لا توجد خوادم MCP مُعدّة.",
       "addOne": "إضافة خادم",
+      "toolCost": "{{count}} أدوات · {{tokens}} رمز",
       "scope": {
         "project": "المشروع",
         "local": "محلي",

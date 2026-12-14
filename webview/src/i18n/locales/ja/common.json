@@ -117,6 +117,7 @@
     "list": {
       "noServersConfigured": "MCPサーバーが設定されていません。",
       "addOne": "追加する",
+      "toolCost": "ツール {{count}} 個 · {{tokens}} トークン",
       "scope": {
         "project": "プロジェクト",
         "local": "ローカル",

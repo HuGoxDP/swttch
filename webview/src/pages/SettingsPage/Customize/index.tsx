@@ -1,12 +1,22 @@
-import { useTranslation } from '@/i18n';
+import { useMemo } from 'react';
+import { McpManager } from '@/components/McpModal/McpManager';
+import { buildServerToolCost } from '@/components/McpModal/toolCost';
+import { useWorkingDir } from '@/contexts/WorkingDirContext';
+import { useContextReport } from '@/hooks/queries/useContextReport';
 import { ContextListTab } from './ContextListTab';
 
 export const SkillsSettings = () => <ContextListTab kind="skills" />;
 export const AgentsSettings = () => <ContextListTab kind="agents" />;
 export const MemorySettings = () => <ContextListTab kind="memory" />;
 
-/** Placeholder until the MCP tab lands. */
+/** The MCP manager with per-server token cost. A failed or unparsable report only hides the cost. */
 export function McpSettings() {
-  const { t } = useTranslation('settings');
-  return <h2 className="text-xl font-semibold text-text-primary">{t('nav.mcp')}</h2>;
+  const { workingDirectory } = useWorkingDir();
+  const { usage } = useContextReport(workingDirectory);
+  const toolCost = useMemo(() => (usage ? buildServerToolCost(usage) : null), [usage]);
+  return (
+    <div className="flex flex-col" style={{ minHeight: '32rem' }}>
+      <McpManager toolCost={toolCost} />
+    </div>
+  );
 }

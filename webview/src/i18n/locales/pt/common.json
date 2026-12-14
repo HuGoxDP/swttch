@@ -117,6 +117,7 @@
     "list": {
       "noServersConfigured": "Nenhum servidor MCP configurado.",
       "addOne": "Adicionar um",
+      "toolCost": "{{count}} ferramentas · {{tokens}} tokens",
       "scope": {
         "project": "Projeto",
         "local": "Local",

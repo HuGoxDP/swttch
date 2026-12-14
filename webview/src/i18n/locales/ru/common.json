@@ -119,6 +119,7 @@
     "list": {
       "noServersConfigured": "Нет настроенных MCP-серверов.",
       "addOne": "Добавить сервер",
+      "toolCost": "Инструментов: {{count}} · {{tokens}} токенов",
       "scope": {
         "project": "Проект",
         "local": "Локально",

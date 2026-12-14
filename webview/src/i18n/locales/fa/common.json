@@ -117,6 +117,7 @@
     "list": {
       "noServersConfigured": "هیچ سرور MCP پیکربندی نشده است.",
       "addOne": "یکی اضافه کنید",
+      "toolCost": "{{count}} ابزار · {{tokens}} توکن",
       "scope": {
         "project": "پروژه",
         "local": "محلی",
