@@ -19,7 +19,12 @@
     "tunnel": "Túnel",
     "releases": "Versiones",
     "about": "Acerca de",
-    "sponsor": "Patrocinar"
+    "sponsor": "Patrocinar",
+    "customize": "Personalizar",
+    "mcp": "MCP",
+    "skills": "Skills",
+    "agents": "Agentes",
+    "memory": "Memoria"
   },
   "scope": {
     "label": "Ámbito de configuración",
@@ -988,6 +993,21 @@
         "conflicts": "También asignado a: {{actions}}",
         "failed": "No se pudo guardar el atajo."
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} tokens",
+    "retry": "Reintentar",
+    "refresh": "Actualizar",
+    "loading": "Cargando…",
+    "skills": {
+      "empty": "No hay skills cargados"
+    },
+    "agents": {
+      "empty": "No hay agentes cargados"
+    },
+    "memory": {
+      "empty": "No hay archivos de memoria cargados"
     }
   }
 }

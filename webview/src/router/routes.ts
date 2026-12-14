@@ -15,6 +15,10 @@ import {
   HeartIcon,
   CodeBracketSquareIcon,
   CpuChipIcon,
+  ServerStackIcon,
+  SparklesIcon,
+  UserGroupIcon,
+  DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType, SVGProps } from 'react';
 // Imported from the parameter module rather than WorkingDirContext: that
@@ -42,6 +46,10 @@ export enum IconName {
   HEART = 'HeartIcon',
   CODE_BRACKET_SQUARE = 'CodeBracketSquareIcon',
   CPU_CHIP = 'CpuChipIcon',
+  SERVER_STACK = 'ServerStackIcon',
+  SPARKLES = 'SparklesIcon',
+  USER_GROUP = 'UserGroupIcon',
+  DOCUMENT_TEXT = 'DocumentTextIcon',
 }
 
 /**
@@ -81,6 +89,10 @@ export enum Route {
   SETTINGS_SPONSOR = 'settings/sponsor',
   SETTINGS_ABOUT = 'settings/about',
   SETTINGS_PRIVACY = 'settings/privacy',
+  SETTINGS_MCP = 'settings/mcp',
+  SETTINGS_SKILLS = 'settings/skills',
+  SETTINGS_AGENTS = 'settings/agents',
+  SETTINGS_MEMORY = 'settings/memory',
   SWITCH_ACCOUNT = 'switch-account',
 }
 
@@ -254,6 +266,34 @@ export const ROUTE_META: Record<Route, RouteMeta> = {
     description: 'Telemetry and privacy settings',
     scopeSupport: 'none',
   },
+  [Route.SETTINGS_MCP]: {
+    path: '/settings/mcp',
+    label: 'MCP',
+    icon: IconName.SERVER_STACK,
+    description: 'MCP tools loaded into every request',
+    scopeSupport: 'none',
+  },
+  [Route.SETTINGS_SKILLS]: {
+    path: '/settings/skills',
+    label: 'Skills',
+    icon: IconName.SPARKLES,
+    description: 'Skills loaded into every request',
+    scopeSupport: 'none',
+  },
+  [Route.SETTINGS_AGENTS]: {
+    path: '/settings/agents',
+    label: 'Agents',
+    icon: IconName.USER_GROUP,
+    description: 'Subagents loaded into every request',
+    scopeSupport: 'none',
+  },
+  [Route.SETTINGS_MEMORY]: {
+    path: '/settings/memory',
+    label: 'Memory',
+    icon: IconName.DOCUMENT_TEXT,
+    description: 'Memory files loaded into every request',
+    scopeSupport: 'none',
+  },
 };
 
 /**
@@ -276,6 +316,10 @@ export const ICON_COMPONENTS: Record<IconName, ComponentType<SVGProps<SVGSVGElem
   [IconName.HEART]: HeartIcon,
   [IconName.CODE_BRACKET_SQUARE]: CodeBracketSquareIcon,
   [IconName.CPU_CHIP]: CpuChipIcon,
+  [IconName.SERVER_STACK]: ServerStackIcon,
+  [IconName.SPARKLES]: SparklesIcon,
+  [IconName.USER_GROUP]: UserGroupIcon,
+  [IconName.DOCUMENT_TEXT]: DocumentTextIcon,
 };
 
 /**
@@ -461,6 +505,10 @@ export const SETTINGS_SUB_ROUTES: Route[] = [
   // Route.SETTINGS_ADVANCED,  // TODO: not yet implemented
   Route.SETTINGS_BROWSER,
   Route.SETTINGS_IDE,
+  Route.SETTINGS_MCP,
+  Route.SETTINGS_SKILLS,
+  Route.SETTINGS_AGENTS,
+  Route.SETTINGS_MEMORY,
   Route.SETTINGS_ACCOUNT,
   Route.SETTINGS_USAGE,
   Route.SETTINGS_TUNNEL,
@@ -468,6 +516,14 @@ export const SETTINGS_SUB_ROUTES: Route[] = [
   Route.SETTINGS_ABOUT,
   // Sponsor sits last — it's a support/marketing entry, not a settings group.
   Route.SETTINGS_SPONSOR,
+];
+
+/** The entries listed under the sidebar's "Customize" heading, in order. */
+export const CUSTOMIZE_SUB_ROUTES: Route[] = [
+  Route.SETTINGS_MCP,
+  Route.SETTINGS_SKILLS,
+  Route.SETTINGS_AGENTS,
+  Route.SETTINGS_MEMORY,
 ];
 
 /**

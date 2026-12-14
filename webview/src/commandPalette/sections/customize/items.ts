@@ -1,6 +1,8 @@
 import { IconType } from '@/types/commandPalette';
 import { i18n } from '@/i18n';
 import { StaticItem } from '../../types';
+import { Route } from '@/router';
+import { openSettingsAt } from '@/utils/openSettingsAt';
 import { enKeyword } from '../../enKeyword';
 import { confirmAndOpenSessionInDesktop } from '@/hooks/useOpenSessionInDesktop';
 import toast from 'react-hot-toast';
@@ -17,12 +19,20 @@ export const getCustomizeItems = (): StaticItem[] => [
     keywords: [enKeyword('commandPalette:customize.outputStyles')],
   }),
   new StaticItem('agents', i18n.t('commandPalette:customize.agents'), {
+    disabled: false,
+    action: async () => {
+      await openSettingsAt(Route.SETTINGS_AGENTS);
+    },
     keywords: [enKeyword('commandPalette:customize.agents')],
   }),
   new StaticItem('hooks', i18n.t('commandPalette:customize.hooks'), {
     keywords: [enKeyword('commandPalette:customize.hooks')],
   }),
   new StaticItem('memory', i18n.t('commandPalette:customize.memory'), {
+    disabled: false,
+    action: async () => {
+      await openSettingsAt(Route.SETTINGS_MEMORY);
+    },
     keywords: [enKeyword('commandPalette:customize.memory')],
   }),
   new StaticItem('permissions', i18n.t('commandPalette:customize.permissions'), {

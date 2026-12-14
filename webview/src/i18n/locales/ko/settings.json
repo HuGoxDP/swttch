@@ -19,7 +19,12 @@
     "tunnel": "터널",
     "releases": "릴리스",
     "about": "정보",
-    "sponsor": "후원"
+    "sponsor": "후원",
+    "customize": "사용자 지정",
+    "mcp": "MCP",
+    "skills": "스킬",
+    "agents": "에이전트",
+    "memory": "메모리"
   },
   "scope": {
     "label": "설정 범위",
@@ -984,6 +989,21 @@
         "conflicts": "다음 기능에도 지정되어 있습니다: {{actions}}",
         "failed": "단축키를 저장하지 못했습니다."
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} 토큰",
+    "retry": "다시 시도",
+    "refresh": "새로고침",
+    "loading": "불러오는 중…",
+    "skills": {
+      "empty": "불러온 스킬 없음"
+    },
+    "agents": {
+      "empty": "불러온 에이전트 없음"
+    },
+    "memory": {
+      "empty": "불러온 메모리 파일 없음"
     }
   }
 }

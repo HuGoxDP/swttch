@@ -19,7 +19,12 @@
     "tunnel": "Tunnel",
     "releases": "Releases",
     "about": "About",
-    "sponsor": "Sponsor"
+    "sponsor": "Sponsor",
+    "customize": "Customize",
+    "mcp": "MCP",
+    "skills": "Skills",
+    "agents": "Agents",
+    "memory": "Memory"
   },
   "scope": {
     "label": "Settings scope",
@@ -988,6 +993,21 @@
         "conflicts": "Also assigned to: {{actions}}",
         "failed": "Could not save the shortcut."
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} tokens",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "loading": "Loading…",
+    "skills": {
+      "empty": "No skills loaded"
+    },
+    "agents": {
+      "empty": "No agents loaded"
+    },
+    "memory": {
+      "empty": "No memory files loaded"
     }
   }
 }

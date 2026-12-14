@@ -19,7 +19,12 @@
     "tunnel": "Tunnel",
     "releases": "Versions",
     "about": "À propos",
-    "sponsor": "Soutenir"
+    "sponsor": "Soutenir",
+    "customize": "Personnaliser",
+    "mcp": "MCP",
+    "skills": "Skills",
+    "agents": "Agents",
+    "memory": "Mémoire"
   },
   "scope": {
     "label": "Portée des paramètres",
@@ -988,6 +993,21 @@
         "conflicts": "Également attribué à : {{actions}}",
         "failed": "Impossible d’enregistrer le raccourci."
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} tokens",
+    "retry": "Réessayer",
+    "refresh": "Actualiser",
+    "loading": "Chargement…",
+    "skills": {
+      "empty": "Aucun skill chargé"
+    },
+    "agents": {
+      "empty": "Aucun agent chargé"
+    },
+    "memory": {
+      "empty": "Aucun fichier mémoire chargé"
     }
   }
 }

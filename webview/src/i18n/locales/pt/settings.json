@@ -19,7 +19,12 @@
     "tunnel": "Túnel",
     "releases": "Lançamentos",
     "about": "Sobre",
-    "sponsor": "Patrocinar"
+    "sponsor": "Patrocinar",
+    "customize": "Personalizar",
+    "mcp": "MCP",
+    "skills": "Skills",
+    "agents": "Agentes",
+    "memory": "Memória"
   },
   "scope": {
     "label": "Escopo das configurações",
@@ -988,6 +993,21 @@
         "conflicts": "Também atribuído a: {{actions}}",
         "failed": "Não foi possível salvar o atalho."
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} tokens",
+    "retry": "Tentar novamente",
+    "refresh": "Atualizar",
+    "loading": "Carregando…",
+    "skills": {
+      "empty": "Nenhuma skill carregada"
+    },
+    "agents": {
+      "empty": "Nenhum agente carregado"
+    },
+    "memory": {
+      "empty": "Nenhum arquivo de memória carregado"
     }
   }
 }

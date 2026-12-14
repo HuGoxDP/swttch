@@ -19,7 +19,12 @@
     "tunnel": "トンネル",
     "releases": "リリース",
     "about": "情報",
-    "sponsor": "スポンサー"
+    "sponsor": "スポンサー",
+    "customize": "カスタマイズ",
+    "mcp": "MCP",
+    "skills": "スキル",
+    "agents": "エージェント",
+    "memory": "メモリ"
   },
   "scope": {
     "label": "設定の範囲",
@@ -984,6 +989,21 @@
         "conflicts": "次の操作にも割り当てられています: {{actions}}",
         "failed": "ショートカットを保存できませんでした。"
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} トークン",
+    "retry": "再試行",
+    "refresh": "更新",
+    "loading": "読み込み中…",
+    "skills": {
+      "empty": "読み込まれたスキルはありません"
+    },
+    "agents": {
+      "empty": "読み込まれたエージェントはありません"
+    },
+    "memory": {
+      "empty": "読み込まれたメモリファイルはありません"
     }
   }
 }

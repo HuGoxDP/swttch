@@ -19,7 +19,12 @@
     "tunnel": "隧道",
     "releases": "版本發布",
     "about": "關於",
-    "sponsor": "贊助"
+    "sponsor": "贊助",
+    "customize": "自訂",
+    "mcp": "MCP",
+    "skills": "技能",
+    "agents": "代理",
+    "memory": "記憶"
   },
   "scope": {
     "label": "設定範圍",
@@ -984,6 +989,21 @@
         "conflicts": "同時指派給：{{actions}}",
         "failed": "無法儲存快速鍵。"
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} 個權杖",
+    "retry": "重試",
+    "refresh": "重新整理",
+    "loading": "載入中…",
+    "skills": {
+      "empty": "未載入任何技能"
+    },
+    "agents": {
+      "empty": "未載入任何代理"
+    },
+    "memory": {
+      "empty": "未載入任何記憶檔案"
     }
   }
 }

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ROUTE_META, ICON_COMPONENTS, SETTINGS_SUB_ROUTES, Route } from '@/router/routes';
+import { Fragment, useState } from 'react';
+import { ROUTE_META, ICON_COMPONENTS, SETTINGS_SUB_ROUTES, CUSTOMIZE_SUB_ROUTES, Route } from '@/router/routes';
 import { useRouter } from '@/router';
 import { useUpdateAvailable } from '@/hooks/useUpdateAvailable';
 import { isBrowser } from '@/config/environment';
@@ -96,7 +96,14 @@ export function SettingsSidebar({ mode, open, onNavigate }: SettingsSidebarProps
             const showBadge = subRoute === Route.SETTINGS_RELEASES && hasUpdate;
 
             return (
-              <li key={subRoute}>
+              <Fragment key={subRoute}>
+                {subRoute === CUSTOMIZE_SUB_ROUTES[0] && (
+                  // A heading over the group; folded away, a rule keeps the group apart.
+                  <li role="presentation" className={folded ? 'my-2 border-t border-border-subtle' : 'px-3 pt-3 pb-1 text-xs font-medium text-text-tertiary'}>
+                    {folded ? null : t('nav.customize')}
+                  </li>
+                )}
+              <li>
                 {/* Named for the pointer only while the label is folded away.
                     Peeking already answers the question a tooltip would, so
                     offering both means the label arrives twice and from two
@@ -145,6 +152,7 @@ export function SettingsSidebar({ mode, open, onNavigate }: SettingsSidebarProps
                   </button>
                 </Tooltip>
               </li>
+              </Fragment>
             );
           })}
         </ul>

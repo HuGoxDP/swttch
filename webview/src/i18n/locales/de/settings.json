@@ -19,7 +19,12 @@
     "tunnel": "Tunnel",
     "releases": "Releases",
     "about": "Über",
-    "sponsor": "Sponsern"
+    "sponsor": "Sponsern",
+    "customize": "Anpassen",
+    "mcp": "MCP",
+    "skills": "Skills",
+    "agents": "Agenten",
+    "memory": "Speicher"
   },
   "scope": {
     "label": "Einstellungsbereich",
@@ -988,6 +993,21 @@
         "conflicts": "Auch zugewiesen an: {{actions}}",
         "failed": "Das Tastenkürzel konnte nicht gespeichert werden."
       }
+    }
+  },
+  "customize": {
+    "tokens": "{{tokens}} Tokens",
+    "retry": "Erneut versuchen",
+    "refresh": "Aktualisieren",
+    "loading": "Wird geladen…",
+    "skills": {
+      "empty": "Keine Skills geladen"
+    },
+    "agents": {
+      "empty": "Keine Agenten geladen"
+    },
+    "memory": {
+      "empty": "Keine Speicherdateien geladen"
     }
   }
 }
