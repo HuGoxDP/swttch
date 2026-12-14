@@ -13,8 +13,8 @@ const mcp = vi.hoisted(() => ({
   setEnabled: vi.fn(() => Promise.resolve()),
   addServer: vi.fn(() => Promise.resolve()),
   removeServer: vi.fn(() => Promise.resolve()),
-  authenticate: vi.fn(() => Promise.resolve()),
-  clearAuth: vi.fn(() => Promise.resolve()),
+  authenticate: vi.fn(() => Promise.resolve({})),
+  clearAuth: vi.fn(() => Promise.resolve({})),
 }));
 
 vi.mock('@/hooks/queries/useContextReport', () => ({ useContextReport: () => report.current }));
@@ -58,13 +58,14 @@ describe('McpSettings (settings/mcp tab)', () => {
     expect(screen.getByText('swarm-control')).toBeTruthy();
     expect(screen.getByTitle('Add MCP server')).toBeTruthy();
     // Modal-only behaviour: Escape on the list closes.
-    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('the tab ignores Escape (host owns it) and has no close button', () => {
     const { container } = render(<McpSettings />);
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // fireEvent returns false when a listener called preventDefault (the modal does).
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(true);
     expect(container.querySelectorAll('svg').length).toBeGreaterThan(0);
     expect(screen.queryByText('MCP servers')).toBeTruthy();
   });
