@@ -195,6 +195,18 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>0.39.5 - Customize settings tabs, and a local sponsor switch</h3>
+            <ul>
+                <li>Add a Skills tab in Settings &gt; Customize that lists your skills with the token cost of each</li>
+                <li>Add an Agents tab in Settings &gt; Customize that lists your custom subagents with their token cost</li>
+                <li>Add a Memory tab in Settings &gt; Customize that lists the loaded memory files (CLAUDE.md and others) with their token cost</li>
+                <li>Add an MCP tab in Settings &gt; Customize that manages MCP servers and shows the token cost of each server's tools</li>
+                <li>Add a local sponsor switch in Settings &gt; Sponsor that turns sponsor features on for this device</li>
+                <li>Add a Hooks tab in Settings &gt; Customize to view hooks from every source and add, edit or delete them in User, Project and Local</li>
+                <li>Add a Plugins tab in Settings &gt; Customize to enable or disable plugins, see each plugin's details and token forecast, and browse marketplaces</li>
+                <li>Add an Output styles tab in Settings &gt; Customize to choose the output style for User or Project</li>
+                <li>Add a Token budget panel in Settings &gt; Customize that breaks down the always-loaded context and offers the native settings that reduce it</li>
+            </ul>
             <h3>0.39.4 - Separate logins per project, and bug fixes</h3>
             <ul>
                 <li>Add keeping the Claude login of each project separate (#815, reported by @zergw)</li>
