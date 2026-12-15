@@ -19,6 +19,7 @@ import {
   SparklesIcon,
   UserGroupIcon,
   DocumentTextIcon,
+  BoltIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType, SVGProps } from 'react';
 // Imported from the parameter module rather than WorkingDirContext: that
@@ -50,6 +51,7 @@ export enum IconName {
   SPARKLES = 'SparklesIcon',
   USER_GROUP = 'UserGroupIcon',
   DOCUMENT_TEXT = 'DocumentTextIcon',
+  BOLT = 'BoltIcon',
 }
 
 /**
@@ -93,6 +95,7 @@ export enum Route {
   SETTINGS_SKILLS = 'settings/skills',
   SETTINGS_AGENTS = 'settings/agents',
   SETTINGS_MEMORY = 'settings/memory',
+  SETTINGS_HOOKS = 'settings/hooks',
   SWITCH_ACCOUNT = 'switch-account',
 }
 
@@ -294,6 +297,13 @@ export const ROUTE_META: Record<Route, RouteMeta> = {
     description: 'Memory files loaded into every request',
     scopeSupport: 'none',
   },
+  [Route.SETTINGS_HOOKS]: {
+    path: '/settings/hooks',
+    label: 'Hooks',
+    icon: IconName.BOLT,
+    description: 'Commands Claude Code runs on events',
+    scopeSupport: 'none',
+  },
 };
 
 /**
@@ -320,6 +330,7 @@ export const ICON_COMPONENTS: Record<IconName, ComponentType<SVGProps<SVGSVGElem
   [IconName.SPARKLES]: SparklesIcon,
   [IconName.USER_GROUP]: UserGroupIcon,
   [IconName.DOCUMENT_TEXT]: DocumentTextIcon,
+  [IconName.BOLT]: BoltIcon,
 };
 
 /**
@@ -509,6 +520,7 @@ export const SETTINGS_SUB_ROUTES: Route[] = [
   Route.SETTINGS_SKILLS,
   Route.SETTINGS_AGENTS,
   Route.SETTINGS_MEMORY,
+  Route.SETTINGS_HOOKS,
   Route.SETTINGS_ACCOUNT,
   Route.SETTINGS_USAGE,
   Route.SETTINGS_TUNNEL,
@@ -524,6 +536,7 @@ export const CUSTOMIZE_SUB_ROUTES: Route[] = [
   Route.SETTINGS_SKILLS,
   Route.SETTINGS_AGENTS,
   Route.SETTINGS_MEMORY,
+  Route.SETTINGS_HOOKS,
 ];
 
 /**

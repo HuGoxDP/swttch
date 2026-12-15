@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "技能",
     "agents": "代理",
-    "memory": "記憶"
+    "memory": "記憶",
+    "hooks": "鉤子"
   },
   "scope": {
     "label": "設定範圍",
@@ -1016,6 +1017,56 @@
     },
     "memory": {
       "empty": "未載入任何記憶檔案"
+    },
+    "hooks": {
+      "add": "新增鉤子",
+      "empty": "尚未設定鉤子",
+      "matcher": "比對器",
+      "matchAll": "全部",
+      "timeoutSeconds": "逾時 {{seconds}} 秒",
+      "unknownEvent": "未知事件（唯讀）",
+      "openScript": "開啟指令碼",
+      "edit": "編輯",
+      "openFailed": "無法開啟 {{path}}",
+      "saveFailed": "無法儲存鉤子：{{error}}",
+      "unreadable": "無法讀取 {{file}}（{{reason}}）。此處僅顯示，不會修改。",
+      "source": {
+        "user": "使用者",
+        "project": "專案",
+        "local": "本機",
+        "plugin": "外掛程式",
+        "managed": "受管"
+      },
+      "disableAll": {
+        "label": "停用所有鉤子",
+        "description": "關閉所有鉤子但不刪除。儲存至使用者設定。"
+      },
+      "delete": {
+        "title": "刪除鉤子",
+        "message": "從 {{file}} 刪除此鉤子？\n{{command}}",
+        "button": "刪除"
+      },
+      "form": {
+        "addTitle": "新增鉤子",
+        "editTitle": "編輯鉤子",
+        "scope": "範圍",
+        "event": "事件",
+        "matcher": "比對器",
+        "matcherPlaceholder": "例如 Bash 或 Edit|Write（留空 = 全部）",
+        "type": "類型",
+        "command": "指令",
+        "prompt": "提示詞",
+        "timeout": "逾時（秒）",
+        "submit": "儲存",
+        "cancel": "取消",
+        "noProject": "請先開啟專案以使用此範圍",
+        "error": {
+          "event": "請選擇事件",
+          "command": "請輸入指令",
+          "prompt": "請輸入提示詞",
+          "timeout": "逾時必須為正數"
+        }
+      }
     }
   }
 }

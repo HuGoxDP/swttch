@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "Skills",
     "agents": "Agents",
-    "memory": "Memory"
+    "memory": "Memory",
+    "hooks": "Hooks"
   },
   "scope": {
     "label": "Settings scope",
@@ -1020,6 +1021,56 @@
     },
     "memory": {
       "empty": "No memory files loaded"
+    },
+    "hooks": {
+      "add": "Add hook",
+      "empty": "No hooks configured",
+      "matcher": "Matcher",
+      "matchAll": "all",
+      "timeoutSeconds": "{{seconds}}s timeout",
+      "unknownEvent": "Unknown event (read-only)",
+      "openScript": "Open script",
+      "edit": "Edit",
+      "openFailed": "Could not open {{path}}",
+      "saveFailed": "Could not save hooks: {{error}}",
+      "unreadable": "{{file}} cannot be read ({{reason}}). It is shown here and left untouched.",
+      "source": {
+        "user": "User",
+        "project": "Project",
+        "local": "Local",
+        "plugin": "Plugin",
+        "managed": "Managed"
+      },
+      "disableAll": {
+        "label": "Disable all hooks",
+        "description": "Turn off every hook without deleting any. Saved to your user settings."
+      },
+      "delete": {
+        "title": "Delete hook",
+        "message": "Delete this hook from {{file}}?\n{{command}}",
+        "button": "Delete"
+      },
+      "form": {
+        "addTitle": "Add hook",
+        "editTitle": "Edit hook",
+        "scope": "Scope",
+        "event": "Event",
+        "matcher": "Matcher",
+        "matcherPlaceholder": "e.g. Bash or Edit|Write (empty = all)",
+        "type": "Type",
+        "command": "Command",
+        "prompt": "Prompt",
+        "timeout": "Timeout (seconds)",
+        "submit": "Save",
+        "cancel": "Cancel",
+        "noProject": "Open a project to use this scope",
+        "error": {
+          "event": "Choose an event",
+          "command": "Enter a command",
+          "prompt": "Enter a prompt",
+          "timeout": "Timeout must be a positive number"
+        }
+      }
     }
   }
 }

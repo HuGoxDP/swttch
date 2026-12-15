@@ -17,7 +17,7 @@ import { BrowserSettings } from './Browser';
 import { IdeSettings } from './Ide';
 import { PrivacySettings } from './Privacy';
 import { SponsorSettings } from './Sponsor';
-import { McpSettings, SkillsSettings, AgentsSettings, MemorySettings } from './Customize';
+import { McpSettings, SkillsSettings, AgentsSettings, MemorySettings, HooksSettings } from './Customize';
 
 interface SettingsPageProps {
   /**
@@ -89,6 +89,8 @@ export function SettingsPage({ asOverlay = false }: SettingsPageProps = {}) {
         return <AgentsSettings />;
       case Route.SETTINGS_MEMORY:
         return <MemorySettings />;
+      case Route.SETTINGS_HOOKS:
+        return <HooksSettings />;
       case Route.SETTINGS_USAGE:
         return <UsageSettings />;
       case Route.SETTINGS_RELEASES:

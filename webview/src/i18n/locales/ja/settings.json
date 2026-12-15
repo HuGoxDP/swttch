@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "スキル",
     "agents": "エージェント",
-    "memory": "メモリ"
+    "memory": "メモリ",
+    "hooks": "フック"
   },
   "scope": {
     "label": "設定の範囲",
@@ -1016,6 +1017,56 @@
     },
     "memory": {
       "empty": "読み込まれたメモリファイルはありません"
+    },
+    "hooks": {
+      "add": "フックを追加",
+      "empty": "フックは設定されていません",
+      "matcher": "マッチャー",
+      "matchAll": "すべて",
+      "timeoutSeconds": "タイムアウト {{seconds}} 秒",
+      "unknownEvent": "不明なイベント（読み取り専用）",
+      "openScript": "スクリプトを開く",
+      "edit": "編集",
+      "openFailed": "{{path}} を開けませんでした",
+      "saveFailed": "フックを保存できませんでした: {{error}}",
+      "unreadable": "{{file}} を読み取れません（{{reason}}）。ここに表示するだけで変更しません。",
+      "source": {
+        "user": "ユーザー",
+        "project": "プロジェクト",
+        "local": "ローカル",
+        "plugin": "プラグイン",
+        "managed": "管理対象"
+      },
+      "disableAll": {
+        "label": "すべてのフックを無効にする",
+        "description": "フックを削除せずにすべてオフにします。ユーザー設定に保存されます。"
+      },
+      "delete": {
+        "title": "フックを削除",
+        "message": "{{file}} からこのフックを削除しますか？\n{{command}}",
+        "button": "削除"
+      },
+      "form": {
+        "addTitle": "フックを追加",
+        "editTitle": "フックを編集",
+        "scope": "スコープ",
+        "event": "イベント",
+        "matcher": "マッチャー",
+        "matcherPlaceholder": "例: Bash または Edit|Write（空欄 = すべて）",
+        "type": "種類",
+        "command": "コマンド",
+        "prompt": "プロンプト",
+        "timeout": "タイムアウト（秒）",
+        "submit": "保存",
+        "cancel": "キャンセル",
+        "noProject": "このスコープを使うにはプロジェクトを開いてください",
+        "error": {
+          "event": "イベントを選択してください",
+          "command": "コマンドを入力してください",
+          "prompt": "プロンプトを入力してください",
+          "timeout": "タイムアウトは正の数にしてください"
+        }
+      }
     }
   }
 }

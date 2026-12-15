@@ -8,6 +8,7 @@ import {
   readClaudeSettings,
   readMergedClaudeSettings,
   saveClaudeSetting,
+  saveKeysIntoFile,
 } from '../claude-settings';
 import { readSettingsEnv } from '../settings-env';
 
@@ -428,5 +429,43 @@ describe('claude-settings', () => {
         rmSync(projectDir, { recursive: true, force: true });
       }
     });
+  });
+});
+
+describe('saveKeysIntoFile', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'save-keys-'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('writes only the given keys into the named file, creating missing folders', async () => {
+    const file = join(dir, 'a', 'b', 'settings.json');
+    expect(await saveKeysIntoFile(file, { hooks: { x: 1 } })).toEqual({ status: 'ok' });
+    writeFileSync(join(dir, 'other.json'), '{"k":1}');
+    expect(await saveKeysIntoFile(file, { flag: true })).toEqual({ status: 'ok' });
+    expect(JSON.parse(readFileSync(file, 'utf-8'))).toEqual({ hooks: { x: 1 }, flag: true });
+    expect(readFileSync(join(dir, 'other.json'), 'utf-8')).toBe('{"k":1}');
+  });
+
+  it('removes a key whose value is undefined', async () => {
+    const file = join(dir, 's.json');
+    writeFileSync(file, '{"hooks":1,"keep":2}');
+    expect(await saveKeysIntoFile(file, { hooks: undefined })).toEqual({ status: 'ok' });
+    expect(JSON.parse(readFileSync(file, 'utf-8'))).toEqual({ keep: 2 });
+  });
+
+  it('refuses an unreadable file and leaves it as found', async () => {
+    const file = join(dir, 's.json');
+    writeFileSync(file, '{bad');
+    const res = await saveKeysIntoFile(file, { a: 1 });
+    expect(res.status).toBe('error');
+    expect(readFileSync(file, 'utf-8')).toBe('{bad');
+  });
+
+  it('reports an error when the folder cannot be created', async () => {
+    const blocker = join(dir, 'file');
+    writeFileSync(blocker, 'x');
+    expect((await saveKeysIntoFile(join(blocker, 'sub', 's.json'), { a: 1 })).status).toBe('error');
   });
 });

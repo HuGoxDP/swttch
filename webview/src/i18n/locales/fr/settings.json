@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "Skills",
     "agents": "Agents",
-    "memory": "Mémoire"
+    "memory": "Mémoire",
+    "hooks": "Hooks"
   },
   "scope": {
     "label": "Portée des paramètres",
@@ -1020,6 +1021,56 @@
     },
     "memory": {
       "empty": "Aucun fichier mémoire chargé"
+    },
+    "hooks": {
+      "add": "Ajouter un hook",
+      "empty": "Aucun hook configuré",
+      "matcher": "Matcher",
+      "matchAll": "tous",
+      "timeoutSeconds": "Délai de {{seconds}} s",
+      "unknownEvent": "Événement inconnu (lecture seule)",
+      "openScript": "Ouvrir le script",
+      "edit": "Modifier",
+      "openFailed": "Impossible d’ouvrir {{path}}",
+      "saveFailed": "Impossible d’enregistrer les hooks : {{error}}",
+      "unreadable": "{{file}} est illisible ({{reason}}). Il est affiché ici et laissé intact.",
+      "source": {
+        "user": "Utilisateur",
+        "project": "Projet",
+        "local": "Local",
+        "plugin": "Plugin",
+        "managed": "Géré"
+      },
+      "disableAll": {
+        "label": "Désactiver tous les hooks",
+        "description": "Désactive tous les hooks sans en supprimer. Enregistré dans vos paramètres utilisateur."
+      },
+      "delete": {
+        "title": "Supprimer le hook",
+        "message": "Supprimer ce hook de {{file}} ?\n{{command}}",
+        "button": "Supprimer"
+      },
+      "form": {
+        "addTitle": "Ajouter un hook",
+        "editTitle": "Modifier le hook",
+        "scope": "Portée",
+        "event": "Événement",
+        "matcher": "Matcher",
+        "matcherPlaceholder": "p. ex. Bash ou Edit|Write (vide = tous)",
+        "type": "Type",
+        "command": "Commande",
+        "prompt": "Prompt",
+        "timeout": "Délai (secondes)",
+        "submit": "Enregistrer",
+        "cancel": "Annuler",
+        "noProject": "Ouvrez un projet pour utiliser cette portée",
+        "error": {
+          "event": "Choisissez un événement",
+          "command": "Saisissez une commande",
+          "prompt": "Saisissez un prompt",
+          "timeout": "Le délai doit être un nombre positif"
+        }
+      }
     }
   }
 }

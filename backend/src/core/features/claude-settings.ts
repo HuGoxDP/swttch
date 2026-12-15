@@ -1,6 +1,6 @@
 import { mkdir } from 'fs/promises';
 import { watch } from 'fs';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { getClaudeConfigDir } from './claudeConfigDir';
 import { readJsonForUpdate, updateJsonFile, type JsonUpdateResult } from './atomic-json';
 import { isDebugEnabled, logDebug } from '../../logging/log-level';
@@ -215,6 +215,30 @@ export async function saveClaudeSetting(
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[node-backend]', 'Failed to save Claude setting:', err);
     return { status: 'error', error: msg };
+  }
+}
+
+/**
+ * Write exactly the given keys into ONE named settings file, leaving every other key and every other file alone.
+ * A key whose value is undefined is removed. Unlike {@link saveClaudeSetting} the target is chosen by the caller,
+ * never by which file already holds the key, so a per-file editor (hooks) lands where its user pointed it.
+ * Atomic, and refuses a file that exists but cannot be read (see atomic-json).
+ */
+export async function saveKeysIntoFile(
+  filePath: string,
+  keys: Record<string, unknown>,
+): Promise<{ status: 'ok' | 'error'; error?: string }> {
+  try {
+    await mkdir(dirname(filePath), { recursive: true });
+    return await updateJsonFile(filePath, (current) => {
+      for (const [key, value] of Object.entries(keys)) {
+        if (value === undefined) delete current[key];
+        else current[key] = value;
+      }
+      return current;
+    });
+  } catch (err) {
+    return { status: 'error', error: err instanceof Error ? err.message : String(err) };
   }
 }
 

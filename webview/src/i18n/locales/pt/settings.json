@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "Skills",
     "agents": "Agentes",
-    "memory": "Memória"
+    "memory": "Memória",
+    "hooks": "Hooks"
   },
   "scope": {
     "label": "Escopo das configurações",
@@ -1020,6 +1021,56 @@
     },
     "memory": {
       "empty": "Nenhum arquivo de memória carregado"
+    },
+    "hooks": {
+      "add": "Adicionar hook",
+      "empty": "Nenhum hook configurado",
+      "matcher": "Matcher",
+      "matchAll": "todos",
+      "timeoutSeconds": "Limite de {{seconds}} s",
+      "unknownEvent": "Evento desconhecido (somente leitura)",
+      "openScript": "Abrir script",
+      "edit": "Editar",
+      "openFailed": "Não foi possível abrir {{path}}",
+      "saveFailed": "Não foi possível salvar os hooks: {{error}}",
+      "unreadable": "{{file}} não pode ser lido ({{reason}}). Ele é exibido aqui e não é alterado.",
+      "source": {
+        "user": "Usuário",
+        "project": "Projeto",
+        "local": "Local",
+        "plugin": "Plugin",
+        "managed": "Gerenciado"
+      },
+      "disableAll": {
+        "label": "Desativar todos os hooks",
+        "description": "Desliga todos os hooks sem excluir nenhum. Salvo nas configurações do usuário."
+      },
+      "delete": {
+        "title": "Excluir hook",
+        "message": "Excluir este hook de {{file}}?\n{{command}}",
+        "button": "Excluir"
+      },
+      "form": {
+        "addTitle": "Adicionar hook",
+        "editTitle": "Editar hook",
+        "scope": "Escopo",
+        "event": "Evento",
+        "matcher": "Matcher",
+        "matcherPlaceholder": "ex.: Bash ou Edit|Write (vazio = todos)",
+        "type": "Tipo",
+        "command": "Comando",
+        "prompt": "Prompt",
+        "timeout": "Tempo limite (segundos)",
+        "submit": "Salvar",
+        "cancel": "Cancelar",
+        "noProject": "Abra um projeto para usar este escopo",
+        "error": {
+          "event": "Escolha um evento",
+          "command": "Digite um comando",
+          "prompt": "Digite um prompt",
+          "timeout": "O tempo limite deve ser um número positivo"
+        }
+      }
     }
   }
 }

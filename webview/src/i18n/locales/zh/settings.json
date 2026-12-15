@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "技能",
     "agents": "智能体",
-    "memory": "记忆"
+    "memory": "记忆",
+    "hooks": "钩子"
   },
   "scope": {
     "label": "设置范围",
@@ -1016,6 +1017,56 @@
     },
     "memory": {
       "empty": "未加载任何记忆文件"
+    },
+    "hooks": {
+      "add": "添加钩子",
+      "empty": "尚未配置钩子",
+      "matcher": "匹配器",
+      "matchAll": "全部",
+      "timeoutSeconds": "超时 {{seconds}} 秒",
+      "unknownEvent": "未知事件（只读）",
+      "openScript": "打开脚本",
+      "edit": "编辑",
+      "openFailed": "无法打开 {{path}}",
+      "saveFailed": "无法保存钩子：{{error}}",
+      "unreadable": "无法读取 {{file}}（{{reason}}）。此处仅显示，不会修改。",
+      "source": {
+        "user": "用户",
+        "project": "项目",
+        "local": "本地",
+        "plugin": "插件",
+        "managed": "托管"
+      },
+      "disableAll": {
+        "label": "禁用所有钩子",
+        "description": "关闭所有钩子但不删除。保存到用户设置。"
+      },
+      "delete": {
+        "title": "删除钩子",
+        "message": "从 {{file}} 删除此钩子？\n{{command}}",
+        "button": "删除"
+      },
+      "form": {
+        "addTitle": "添加钩子",
+        "editTitle": "编辑钩子",
+        "scope": "范围",
+        "event": "事件",
+        "matcher": "匹配器",
+        "matcherPlaceholder": "例如 Bash 或 Edit|Write（留空 = 全部）",
+        "type": "类型",
+        "command": "命令",
+        "prompt": "提示词",
+        "timeout": "超时（秒）",
+        "submit": "保存",
+        "cancel": "取消",
+        "noProject": "请先打开项目以使用此范围",
+        "error": {
+          "event": "请选择事件",
+          "command": "请输入命令",
+          "prompt": "请输入提示词",
+          "timeout": "超时必须是正数"
+        }
+      }
     }
   }
 }

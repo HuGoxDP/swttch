@@ -20,3 +20,5 @@ export function McpSettings() {
     </div>
   );
 }
+
+export { HooksSettings } from './Hooks';

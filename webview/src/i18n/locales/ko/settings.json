@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "스킬",
     "agents": "에이전트",
-    "memory": "메모리"
+    "memory": "메모리",
+    "hooks": "훅"
   },
   "scope": {
     "label": "설정 범위",
@@ -1016,6 +1017,56 @@
     },
     "memory": {
       "empty": "불러온 메모리 파일 없음"
+    },
+    "hooks": {
+      "add": "훅 추가",
+      "empty": "설정된 훅 없음",
+      "matcher": "매처",
+      "matchAll": "전체",
+      "timeoutSeconds": "제한 시간 {{seconds}}초",
+      "unknownEvent": "알 수 없는 이벤트 (읽기 전용)",
+      "openScript": "스크립트 열기",
+      "edit": "편집",
+      "openFailed": "{{path}}을(를) 열 수 없습니다",
+      "saveFailed": "훅을 저장할 수 없습니다: {{error}}",
+      "unreadable": "{{file}} 파일을 읽을 수 없습니다 ({{reason}}). 여기에 표시만 하고 그대로 둡니다.",
+      "source": {
+        "user": "사용자",
+        "project": "프로젝트",
+        "local": "로컬",
+        "plugin": "플러그인",
+        "managed": "관리형"
+      },
+      "disableAll": {
+        "label": "모든 훅 끄기",
+        "description": "훅을 삭제하지 않고 모두 끕니다. 사용자 설정에 저장됩니다."
+      },
+      "delete": {
+        "title": "훅 삭제",
+        "message": "{{file}}에서 이 훅을 삭제할까요?\n{{command}}",
+        "button": "삭제"
+      },
+      "form": {
+        "addTitle": "훅 추가",
+        "editTitle": "훅 편집",
+        "scope": "범위",
+        "event": "이벤트",
+        "matcher": "매처",
+        "matcherPlaceholder": "예: Bash 또는 Edit|Write (비우면 전체)",
+        "type": "유형",
+        "command": "명령",
+        "prompt": "프롬프트",
+        "timeout": "제한 시간 (초)",
+        "submit": "저장",
+        "cancel": "취소",
+        "noProject": "이 범위를 쓰려면 프로젝트를 여세요",
+        "error": {
+          "event": "이벤트를 선택하세요",
+          "command": "명령을 입력하세요",
+          "prompt": "프롬프트를 입력하세요",
+          "timeout": "제한 시간은 양수여야 합니다"
+        }
+      }
     }
   }
 }

@@ -26,6 +26,10 @@ export const getCustomizeItems = (): StaticItem[] => [
     keywords: [enKeyword('commandPalette:customize.agents')],
   }),
   new StaticItem('hooks', i18n.t('commandPalette:customize.hooks'), {
+    disabled: false,
+    action: async () => {
+      await openSettingsAt(Route.SETTINGS_HOOKS);
+    },
     keywords: [enKeyword('commandPalette:customize.hooks')],
   }),
   new StaticItem('memory', i18n.t('commandPalette:customize.memory'), {

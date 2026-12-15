@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "Skills",
     "agents": "Agenten",
-    "memory": "Speicher"
+    "memory": "Speicher",
+    "hooks": "Hooks"
   },
   "scope": {
     "label": "Einstellungsbereich",
@@ -1020,6 +1021,56 @@
     },
     "memory": {
       "empty": "Keine Speicherdateien geladen"
+    },
+    "hooks": {
+      "add": "Hook hinzufügen",
+      "empty": "Keine Hooks konfiguriert",
+      "matcher": "Matcher",
+      "matchAll": "alle",
+      "timeoutSeconds": "{{seconds}} s Zeitlimit",
+      "unknownEvent": "Unbekanntes Ereignis (schreibgeschützt)",
+      "openScript": "Skript öffnen",
+      "edit": "Bearbeiten",
+      "openFailed": "{{path}} konnte nicht geöffnet werden",
+      "saveFailed": "Hooks konnten nicht gespeichert werden: {{error}}",
+      "unreadable": "{{file}} kann nicht gelesen werden ({{reason}}). Sie wird hier angezeigt und nicht verändert.",
+      "source": {
+        "user": "Benutzer",
+        "project": "Projekt",
+        "local": "Lokal",
+        "plugin": "Plugin",
+        "managed": "Verwaltet"
+      },
+      "disableAll": {
+        "label": "Alle Hooks deaktivieren",
+        "description": "Schaltet alle Hooks ab, ohne einen zu löschen. Wird in den Benutzereinstellungen gespeichert."
+      },
+      "delete": {
+        "title": "Hook löschen",
+        "message": "Diesen Hook aus {{file}} löschen?\n{{command}}",
+        "button": "Löschen"
+      },
+      "form": {
+        "addTitle": "Hook hinzufügen",
+        "editTitle": "Hook bearbeiten",
+        "scope": "Bereich",
+        "event": "Ereignis",
+        "matcher": "Matcher",
+        "matcherPlaceholder": "z. B. Bash oder Edit|Write (leer = alle)",
+        "type": "Typ",
+        "command": "Befehl",
+        "prompt": "Prompt",
+        "timeout": "Zeitlimit (Sekunden)",
+        "submit": "Speichern",
+        "cancel": "Abbrechen",
+        "noProject": "Öffne ein Projekt, um diesen Bereich zu nutzen",
+        "error": {
+          "event": "Wähle ein Ereignis",
+          "command": "Gib einen Befehl ein",
+          "prompt": "Gib einen Prompt ein",
+          "timeout": "Das Zeitlimit muss eine positive Zahl sein"
+        }
+      }
     }
   }
 }

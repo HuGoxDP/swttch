@@ -24,7 +24,8 @@
     "mcp": "MCP",
     "skills": "المهارات",
     "agents": "الوكلاء",
-    "memory": "الذاكرة"
+    "memory": "الذاكرة",
+    "hooks": "الخطافات"
   },
   "scope": {
     "label": "نطاق الإعدادات",
@@ -1016,6 +1017,56 @@
     },
     "memory": {
       "empty": "لا توجد ملفات ذاكرة محمّلة"
+    },
+    "hooks": {
+      "add": "إضافة خطاف",
+      "empty": "لا توجد خطافات مضبوطة",
+      "matcher": "المطابِق",
+      "matchAll": "الكل",
+      "timeoutSeconds": "المهلة {{seconds}} ث",
+      "unknownEvent": "حدث غير معروف (للقراءة فقط)",
+      "openScript": "فتح السكربت",
+      "edit": "تعديل",
+      "openFailed": "تعذّر فتح {{path}}",
+      "saveFailed": "تعذّر حفظ الخطافات: {{error}}",
+      "unreadable": "يتعذّر قراءة {{file}} ({{reason}}). يُعرض هنا دون تعديل.",
+      "source": {
+        "user": "المستخدم",
+        "project": "المشروع",
+        "local": "محلي",
+        "plugin": "إضافة",
+        "managed": "مُدار"
+      },
+      "disableAll": {
+        "label": "تعطيل كل الخطافات",
+        "description": "يوقف كل الخطافات دون حذف أي منها. يُحفظ في إعدادات المستخدم."
+      },
+      "delete": {
+        "title": "حذف الخطاف",
+        "message": "حذف هذا الخطاف من {{file}}؟\n{{command}}",
+        "button": "حذف"
+      },
+      "form": {
+        "addTitle": "إضافة خطاف",
+        "editTitle": "تعديل الخطاف",
+        "scope": "النطاق",
+        "event": "الحدث",
+        "matcher": "المطابِق",
+        "matcherPlaceholder": "مثال: Bash أو Edit|Write (فارغ = الكل)",
+        "type": "النوع",
+        "command": "الأمر",
+        "prompt": "الموجّه",
+        "timeout": "المهلة (بالثواني)",
+        "submit": "حفظ",
+        "cancel": "إلغاء",
+        "noProject": "افتح مشروعًا لاستخدام هذا النطاق",
+        "error": {
+          "event": "اختر حدثًا",
+          "command": "أدخل أمرًا",
+          "prompt": "أدخل موجّهًا",
+          "timeout": "يجب أن تكون المهلة رقمًا موجبًا"
+        }
+      }
     }
   }
 }

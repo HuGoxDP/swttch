@@ -265,6 +265,10 @@ export enum MessageType {
   CHECK_SPONSOR = 'CHECK_SPONSOR',
   /** Turn the local test sponsorship (sponsor features without a key, saved in test-sponsor.json) on or off, as {on}. inbound webview→backend */
   SET_TEST_SPONSOR = 'SET_TEST_SPONSOR',
+  /** List every hook (user, project, local, plugin, managed) with its source and file, plus the effective disableAllHooks, as {workingDir?}. inbound webview→backend */
+  GET_HOOKS = 'GET_HOOKS',
+  /** Write the `hooks` object and/or disableAllHooks into one scope's settings file only, as {scope, hooks?, disableAllHooks?, workingDir?}. inbound webview→backend */
+  SAVE_HOOKS = 'SAVE_HOOKS',
   /** List the machines this sponsor license is active on. inbound webview→backend */
   GET_SPONSOR_DEVICES = 'GET_SPONSOR_DEVICES',
   /** Sign one machine out of this sponsor license (the key itself stays valid). inbound webview→backend */
