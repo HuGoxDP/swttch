@@ -14,6 +14,9 @@ import {
   listPlugins,
   parseAlwaysOnTokens,
   pluginNameProblem,
+  pluginScopeProblem,
+  pluginScopeSupported,
+  resetScopeSupportCache,
   setPluginEnabled,
 } from '../plugins';
 
@@ -39,6 +42,7 @@ function statefulCli() {
 
 beforeEach(() => {
   exec.mockReset();
+  resetScopeSupportCache();
 });
 
 describe('listPlugins', () => {
@@ -46,7 +50,7 @@ describe('listPlugins', () => {
     exec.mockResolvedValue({ stdout: '[{"id":"a@m","enabled":true,"extra":{"x":1}}]', stderr: '' });
     const res = await listPlugins(undefined, '/proj');
     expect(exec).toHaveBeenCalledWith(['plugin', 'list', '--json'], expect.objectContaining({ cwd: '/proj', shell: false }));
-    expect(res).toEqual({ plugins: [{ id: 'a@m', enabled: true, extra: { x: 1 } }] });
+    expect(res).toEqual({ plugins: [{ id: 'a@m', enabled: true, extra: { x: 1 } }], scopeSupported: false });
   });
 
   it('adds --available only for available === true', async () => {
@@ -55,22 +59,22 @@ describe('listPlugins', () => {
     expect(exec.mock.calls[0][0]).toEqual(['plugin', 'list', '--available', '--json']);
     expect(res.plugins).toEqual(JSON.parse(LIST_AVAILABLE));
     await listPlugins('yes');
-    expect(exec.mock.calls[1][0]).toEqual(['plugin', 'list', '--json']);
+    expect(exec.mock.calls.map((c) => c[0]).filter((a) => a[1] === 'list')[1]).toEqual(['plugin', 'list', '--json']);
   });
 
   it('returns an empty list, not an error, when nothing is installed', async () => {
     exec.mockResolvedValue({ stdout: '[]', stderr: '' });
-    expect(await listPlugins(false)).toEqual({ plugins: [] });
+    expect(await listPlugins(false)).toEqual({ plugins: [], scopeSupported: false });
   });
 
   it('DW_3_4 reports the CLI stderr when it exits non-zero', async () => {
     exec.mockRejectedValue(Object.assign(new Error('Command failed'), { stderr: 'boom\n', stdout: '' }));
-    expect(await listPlugins(false)).toEqual({ plugins: [], error: 'boom' });
+    expect(await listPlugins(false)).toEqual({ plugins: [], error: 'boom', scopeSupported: false });
   });
 
   it('DW_3_4 reports a missing CLI by the spawn error message', async () => {
     exec.mockRejectedValue(new Error('spawn claude ENOENT'));
-    expect(await listPlugins(false)).toEqual({ plugins: [], error: 'spawn claude ENOENT' });
+    expect(await listPlugins(false)).toEqual({ plugins: [], error: 'spawn claude ENOENT', scopeSupported: false });
   });
 
   it('DW_3_4 reports output that is not JSON', async () => {
@@ -200,5 +204,93 @@ describe('listPluginMarketplaces', () => {
   it('DW_3_4 reports a CLI failure with an empty list', async () => {
     exec.mockRejectedValue(new Error('spawn claude ENOENT'));
     expect(await listPluginMarketplaces()).toEqual({ marketplaces: [], error: 'spawn claude ENOENT' });
+  });
+});
+
+const HELP_WITH_SCOPE = 'Usage: claude plugin enable [options] <plugin>\n\nOptions:\n  -h, --help           Display help\n  -s, --scope <scope>  Installation scope: user, project, local';
+const HELP_WITHOUT_SCOPE = 'Usage: claude plugin enable [options] <plugin>\n\nOptions:\n  -h, --help  Display help';
+
+/** A CLI whose `enable --help` prints `help` and whose enable/disable succeed. */
+function cliWithHelp(help: string) {
+  exec.mockImplementation(async (args) => ({ stdout: args.includes('--help') ? help : args[1] === 'list' ? '[]' : 'ok', stderr: '' }));
+}
+const enableCalls = () => exec.mock.calls.map((c) => c[0]).filter((a) => (a[1] === 'enable' || a[1] === 'disable') && !a.includes('--help'));
+
+describe('pluginScopeSupported', () => {
+  it('DW_1_3 is true when the help lists --scope, and reads only the help, enabling nothing', async () => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    expect(await pluginScopeSupported()).toBe(true);
+    expect(exec.mock.calls.map((c) => c[0])).toEqual([['plugin', 'enable', '--help']]);
+  });
+
+  it('DW_1_3 is false when the help has no --scope', async () => {
+    cliWithHelp(HELP_WITHOUT_SCOPE);
+    expect(await pluginScopeSupported()).toBe(false);
+  });
+
+  it('is detected once per process', async () => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    await Promise.all([pluginScopeSupported(), pluginScopeSupported()]);
+    await pluginScopeSupported();
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  it('is false when the probe fails, and the failure is not remembered', async () => {
+    exec.mockRejectedValueOnce(new Error('spawn claude ENOENT'));
+    expect(await pluginScopeSupported()).toBe(false);
+    cliWithHelp(HELP_WITH_SCOPE);
+    expect(await pluginScopeSupported()).toBe(true);
+  });
+
+  it('DW_1_3 listPlugins reports scopeSupported, also when the list fails', async () => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    expect(await listPlugins(false)).toEqual({ plugins: [], scopeSupported: true });
+    resetScopeSupportCache();
+    exec.mockImplementation(async (args) => {
+      if (args.includes('--help')) return { stdout: HELP_WITHOUT_SCOPE, stderr: '' };
+      throw Object.assign(new Error('x'), { stderr: 'boom', stdout: '' });
+    });
+    expect(await listPlugins(false)).toEqual({ plugins: [], error: 'boom', scopeSupported: false });
+  });
+});
+
+describe('pluginScopeProblem', () => {
+  it.each(['user', 'project', 'local'])('accepts %s', (s) => expect(pluginScopeProblem(s)).toBeNull());
+  it.each(['managed', '', 'USER', '--help', '-s', 'user\n', 'us\u0000er', 5, null, {}])('refuses %j', (s) => expect(pluginScopeProblem(s)).toMatch(/scope/));
+});
+
+describe('setPluginEnabled scope', () => {
+  it.each(['user', 'project', 'local'])('DW_1_2 passes --scope %s as separate argv elements when the CLI supports it', async (scope) => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    expect(await setPluginEnabled('a@m', true, '/p', scope)).toEqual({ status: 'ok' });
+    expect(enableCalls()).toEqual([['plugin', 'enable', 'a@m', '--scope', scope]]);
+    expect(exec).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ cwd: '/p', shell: false }));
+  });
+
+  it('disable takes the scope too', async () => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    await setPluginEnabled('a@m', false, undefined, 'local');
+    expect(enableCalls()).toEqual([['plugin', 'disable', 'a@m', '--scope', 'local']]);
+  });
+
+  it.each(['managed', '-s', '--scope', 'user\u0007', '', 3])('DW_1_2 rejects scope %j with an error ACK and never starts the CLI', async (scope) => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    const res = await setPluginEnabled('a@m', true, undefined, scope);
+    expect(res.status).toBe('error');
+    expect(res.error).toMatch(/scope/);
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it('keeps the call without --scope when the CLI does not support it', async () => {
+    cliWithHelp(HELP_WITHOUT_SCOPE);
+    expect(await setPluginEnabled('a@m', true, undefined, 'user')).toEqual({ status: 'ok' });
+    expect(enableCalls()).toEqual([['plugin', 'enable', 'a@m']]);
+  });
+
+  it('without a scope the CLI is not probed and the argv is unchanged', async () => {
+    cliWithHelp(HELP_WITH_SCOPE);
+    await setPluginEnabled('a@m', true);
+    await setPluginEnabled('a@m', true, undefined, null);
+    expect(exec.mock.calls.map((c) => c[0])).toEqual([['plugin', 'enable', 'a@m'], ['plugin', 'enable', 'a@m']]); // no --help probe
   });
 });

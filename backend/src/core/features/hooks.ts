@@ -8,6 +8,7 @@ import {
   HOOK_SCOPES,
   type GetHooksResponse,
   type HookEntry,
+  type DisableAllHooksSource,
   type HookScope,
   type HookSource,
   type UnreadableHooksFile,
@@ -103,6 +104,21 @@ interface Layer {
   source: HookSource;
   file: string;
   editable: boolean;
+  /** Precedence when two layers set the same setting: higher wins. Managed > local > project > user-local > user. */
+  rank: number;
+}
+
+/** A setting value read from one layer. */
+export interface LayerSetting<T> {
+  source: DisableAllHooksSource;
+  rank: number;
+  value: T;
+}
+
+/** The effective `disableAllHooks` and the layer it comes from: the highest-ranked layer that sets it, `false`/null when none does. */
+export function effectiveDisableAllHooks(settings: LayerSetting<boolean>[]): { value: boolean; source: DisableAllHooksSource | null } {
+  const winner = settings.reduce<LayerSetting<boolean> | undefined>((best, s) => (!best || s.rank > best.rank ? s : best), undefined);
+  return { value: winner?.value ?? false, source: winner?.source ?? null };
 }
 
 const scopeOf = (layer: Layer): HookScope | undefined => (layer.editable ? (layer.source as HookScope) : undefined);
@@ -135,22 +151,22 @@ export async function readHooks(workingDir?: unknown): Promise<GetHooksResponse>
   const projectDir = await projectDirOf(workingDir);
   const configDir = getClaudeConfigDir();
   const layers: Layer[] = [
-    { source: 'managed', file: managedSettingsFile(), editable: false },
-    { source: 'user', file: join(configDir, 'settings.json'), editable: true },
+    { source: 'managed', file: managedSettingsFile(), editable: false, rank: 4 },
+    { source: 'user', file: join(configDir, 'settings.json'), editable: true, rank: 0 },
     // The CLI also reads this file; only settings.json is a save target, so its hooks are shown, not edited.
-    { source: 'user', file: join(configDir, 'settings.local.json'), editable: false },
+    { source: 'user', file: join(configDir, 'settings.local.json'), editable: false, rank: 1 },
   ];
   if (projectDir) {
     layers.push(
-      { source: 'project', file: join(projectDir, '.claude', 'settings.json'), editable: true },
-      { source: 'local', file: join(projectDir, '.claude', 'settings.local.json'), editable: true },
+      { source: 'project', file: join(projectDir, '.claude', 'settings.json'), editable: true, rank: 2 },
+      { source: 'local', file: join(projectDir, '.claude', 'settings.local.json'), editable: true, rank: 3 },
     );
   }
 
   const entries: HookEntry[] = [];
   const unreadable: UnreadableHooksFile[] = [];
-  let disableAllHooks = false;
-  let enabledPlugins: Json = {};
+  const disableSettings: LayerSetting<boolean>[] = [];
+  const pluginFlags: Array<{ rank: number; flags: Json }> = [];
 
   for (const layer of layers) {
     const read = await readJsonForUpdate(layer.file);
@@ -158,8 +174,11 @@ export async function readHooks(workingDir?: unknown): Promise<GetHooksResponse>
       unreadable.push({ file: layer.file, reason: read.reason, scope: scopeOf(layer) });
       continue;
     }
-    if (typeof read.data.disableAllHooks === 'boolean') disableAllHooks = read.data.disableAllHooks;
-    if (isPlainObject(read.data.enabledPlugins)) enabledPlugins = { ...enabledPlugins, ...read.data.enabledPlugins };
+    if (typeof read.data.disableAllHooks === 'boolean') {
+      // only settings layers are iterated here, never 'plugin'
+      disableSettings.push({ source: layer.source as DisableAllHooksSource, rank: layer.rank, value: read.data.disableAllHooks });
+    }
+    if (isPlainObject(read.data.enabledPlugins)) pluginFlags.push({ rank: layer.rank, flags: read.data.enabledPlugins });
     if (read.data.hooks === undefined) continue;
     const problem = validateHooks(read.data.hooks);
     if (problem) {
@@ -169,6 +188,9 @@ export async function readHooks(workingDir?: unknown): Promise<GetHooksResponse>
     entries.push(...flattenHooks(read.data.hooks as Json, layer.source, layer.file, layer.editable));
   }
 
+  const { value: disableAllHooks, source: disableAllHooksSource } = effectiveDisableAllHooks(disableSettings);
+  const enabledPlugins = pluginFlags.sort((a, b) => a.rank - b.rank).reduce<Json>((acc, p) => ({ ...acc, ...p.flags }), {});
+
   for (const file of await pluginHookFiles(enabledPlugins)) {
     const read = await readJsonForUpdate(file);
     if (read.status !== 'ok') continue;
@@ -176,7 +198,7 @@ export async function readHooks(workingDir?: unknown): Promise<GetHooksResponse>
     if (validateHooks(hooks) === null) entries.push(...flattenHooks(hooks as Json, 'plugin', file, false));
   }
 
-  return { entries, disableAllHooks, unreadable };
+  return { entries, disableAllHooks, disableAllHooksSource, unreadable };
 }
 
 export interface SaveHooksInput {

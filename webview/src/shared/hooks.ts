@@ -64,8 +64,13 @@ export interface UnreadableHooksFile {
   scope?: HookScope;
 }
 
+/** The layer whose `disableAllHooks` is the effective one, or null when no layer sets it. */
+export type DisableAllHooksSource = 'user' | 'project' | 'local' | 'managed';
+
 export interface GetHooksResponse {
   entries: HookEntry[];
   disableAllHooks: boolean;
+  /** Which layer sets the effective `disableAllHooks`; null when none does. */
+  disableAllHooksSource: DisableAllHooksSource | null;
   unreadable: UnreadableHooksFile[];
 }

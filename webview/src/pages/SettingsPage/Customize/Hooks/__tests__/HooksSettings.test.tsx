@@ -38,7 +38,7 @@ const hookEntry = (over: Partial<HookEntry> = {}): HookEntry => ({
 });
 
 const load = (entries: HookEntry[], extra: Partial<GetHooksResponse> = {}) => {
-  h.hooks.data = { entries, disableAllHooks: false, unreadable: [], ...extra };
+  h.hooks.data = { entries, disableAllHooks: false, disableAllHooksSource: null, unreadable: [], ...extra };
 };
 
 beforeEach(() => {

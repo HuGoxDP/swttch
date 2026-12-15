@@ -1,4 +1,5 @@
 import { Claude } from '../claude';
+import { PLUGIN_SCOPES } from '../../shared';
 import type { GetPluginDetailsResponse, GetPluginMarketplacesResponse, GetPluginsResponse } from '../../shared';
 
 /**
@@ -26,6 +27,12 @@ export function pluginNameProblem(name: unknown): string | null {
   return null;
 }
 
+/** Why a scope is refused, or null when it is one the CLI knows. Only the known set is ever passed on. */
+export function pluginScopeProblem(scope: unknown): string | null {
+  if (typeof scope !== 'string' || !PLUGIN_SCOPES.includes(scope)) return `scope must be one of ${PLUGIN_SCOPES.join(', ')}`;
+  return null;
+}
+
 /** What went wrong, in the CLI's own words when it said any. */
 function describeFailure(err: unknown): string {
   const e = err as { stderr?: string; stdout?: string; message?: string };
@@ -49,27 +56,58 @@ async function runJson(args: string[], workingDir: unknown, timeout: number): Pr
   }
 }
 
+let scopeSupport: Promise<boolean> | undefined;
+
+/** Forget the detected `--scope` support (tests only). */
+export function resetScopeSupportCache(): void {
+  scopeSupport = undefined;
+}
+
+/**
+ * Whether `claude plugin enable` accepts `--scope`, read once per process from its `--help` (nothing is enabled).
+ * A failed probe answers false without being remembered, so a transient failure is retried.
+ */
+export function pluginScopeSupported(): Promise<boolean> {
+  scopeSupport ??= runPlugin(['enable', '--help'], undefined, COMMAND_TIMEOUT_MS).then(
+    (help) => /(^|\s)--scope\b/m.test(help),
+    () => {
+      scopeSupport = undefined;
+      return false;
+    },
+  );
+  return scopeSupport;
+}
+
 /** `claude plugin list --json` (with `--available`: installed plus the marketplaces' plugins), unedited. */
 export async function listPlugins(available: unknown, workingDir?: unknown): Promise<GetPluginsResponse> {
   const args = available === true ? ['list', '--available', '--json'] : ['list', '--json'];
   try {
-    return { plugins: await runJson(args, workingDir, LIST_TIMEOUT_MS) };
+    const plugins = await runJson(args, workingDir, LIST_TIMEOUT_MS);
+    return { plugins, scopeSupported: await pluginScopeSupported() };
   } catch (err) {
-    return { plugins: [], error: describeFailure(err) };
+    return { plugins: [], error: describeFailure(err), scopeSupported: await pluginScopeSupported() };
   }
 }
 
-/** Enable or disable one plugin; refuses a bad name before the CLI is started. */
+/**
+ * Enable or disable one plugin; refuses a bad name or scope before the CLI is started.
+ * `scope` (optional) reaches the CLI as `--scope <scope>` only when the CLI supports it; otherwise it is dropped.
+ */
 export async function setPluginEnabled(
   name: unknown,
   enabled: unknown,
   workingDir?: unknown,
+  scope?: unknown,
 ): Promise<{ status: 'ok' | 'error'; error?: string }> {
   const problem = pluginNameProblem(name);
   if (problem) return { status: 'error', error: problem };
   if (typeof enabled !== 'boolean') return { status: 'error', error: 'enabled must be a boolean' };
+  const scopeBad = scope === undefined || scope === null ? null : pluginScopeProblem(scope);
+  if (scopeBad) return { status: 'error', error: scopeBad };
   try {
-    await runPlugin([enabled ? 'enable' : 'disable', name as string], workingDir, COMMAND_TIMEOUT_MS);
+    const args = [enabled ? 'enable' : 'disable', name as string];
+    if (typeof scope === 'string' && (await pluginScopeSupported())) args.push('--scope', scope);
+    await runPlugin(args, workingDir, COMMAND_TIMEOUT_MS);
     return { status: 'ok' };
   } catch (err) {
     return { status: 'error', error: describeFailure(err) };

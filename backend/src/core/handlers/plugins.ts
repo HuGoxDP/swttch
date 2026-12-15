@@ -32,7 +32,7 @@ export async function getPluginsHandler(
   ack(connections, connectionId, message, { status: result.error ? 'error' : 'ok', ...result });
 }
 
-/** Payload: `{ name: string, enabled: boolean, workingDir?: string }`. */
+/** Payload: `{ name: string, enabled: boolean, scope?: string, workingDir?: string }`. */
 export async function setPluginEnabledHandler(
   connectionId: string,
   message: IPCMessage,
@@ -40,7 +40,7 @@ export async function setPluginEnabledHandler(
   _bridge: Bridge,
 ): Promise<void> {
   const p = payloadOf(message);
-  ack(connections, connectionId, message, p ? await setPluginEnabled(p.name, p.enabled, p.workingDir) : BAD_PAYLOAD);
+  ack(connections, connectionId, message, p ? await setPluginEnabled(p.name, p.enabled, p.workingDir, p.scope) : BAD_PAYLOAD);
 }
 
 /** Payload: `{ name: string, workingDir?: string }`. */

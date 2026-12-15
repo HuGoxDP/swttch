@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { readHooks, saveHooks, validateHooks } from '../hooks';
+import { effectiveDisableAllHooks, readHooks, saveHooks, validateHooks } from '../hooks';
 
 const hook = (command: string, extra: object = {}) => ({ type: 'command', command, ...extra });
 const hooksOf = (event: string, command: string, matcher?: string) => ({
@@ -178,10 +178,72 @@ describe('hooks feature', () => {
       expect((await readHooks(project)).disableAllHooks).toBe(false);
     });
 
+    it('DW_1_1 disableAllHooksSource names the layer that wins: none, user, project over user, local over project', async () => {
+      expect((await readHooks(project)).disableAllHooksSource).toBeNull();
+      write(files().user, { disableAllHooks: true });
+      expect((await readHooks(project)).disableAllHooksSource).toBe('user');
+      write(files().project, { disableAllHooks: false });
+      expect(await readHooks(project)).toMatchObject({ disableAllHooks: false, disableAllHooksSource: 'project' });
+      write(files().local, { disableAllHooks: true });
+      expect(await readHooks(project)).toMatchObject({ disableAllHooks: true, disableAllHooksSource: 'local' });
+    });
+
+    it('disableAllHooksSource ignores a non-boolean value and reports the user-local file as user', async () => {
+      write(files().user, { disableAllHooks: true });
+      write(files().local, { disableAllHooks: 'yes' });
+      expect((await readHooks(project)).disableAllHooksSource).toBe('user');
+      write(files().userLocal, { disableAllHooks: false });
+      expect(await readHooks(project)).toMatchObject({ disableAllHooks: false, disableAllHooksSource: 'user' });
+    });
+
+    it.runIf(process.platform === 'win32')('DW_1_1 disableAllHooks set only by managed settings has source managed', async () => {
+      write(join(process.env.ProgramFiles!, 'ClaudeCode', 'managed-settings.json'), { disableAllHooks: true });
+      expect(await readHooks(project)).toMatchObject({ disableAllHooks: true, disableAllHooksSource: 'managed' });
+      write(files().user, { disableAllHooks: false });
+      expect(await readHooks(project)).toMatchObject({ disableAllHooks: true, disableAllHooksSource: 'managed' });
+    });
+
+    it.runIf(process.platform === 'win32')('a plugin switched off in managed settings stays off whatever user says', async () => {
+      write(join(process.env.ProgramFiles!, 'ClaudeCode', 'managed-settings.json'), { enabledPlugins: { 'p@m': false } });
+      write(files().user, { enabledPlugins: { 'p@m': true } });
+      const install = join(root, 'plug');
+      write(join(configDir, 'plugins', 'installed_plugins.json'), { plugins: { 'p@m': [{ installPath: install }] } });
+      write(join(install, 'hooks', 'hooks.json'), { hooks: hooksOf('Stop', 'p.sh') });
+      expect((await readHooks(project)).entries.filter((e) => e.source === 'plugin')).toEqual([]);
+    });
+
     it.runIf(process.platform === 'win32')('DW_2_1 managed hooks are listed read-only', async () => {
       const managed = join(process.env.ProgramFiles!, 'ClaudeCode', 'managed-settings.json');
       write(managed, { hooks: hooksOf('Stop', 'm.sh') });
       expect((await readHooks()).entries).toMatchObject([{ source: 'managed', file: managed, readOnly: true }]);
+    });
+  });
+
+  describe('effectiveDisableAllHooks', () => {
+    const set = (source: 'user' | 'project' | 'local' | 'managed', rank: number, value: boolean) => ({ source, rank, value });
+    const [user, userLocal, project, local, managed] = [0, 1, 2, 3, 4];
+
+    it('is false with no source when no layer sets it', () => {
+      expect(effectiveDisableAllHooks([])).toEqual({ value: false, source: null });
+    });
+
+    it('DW_1_1 managed true beats user false, whatever the order of the list', () => {
+      const all = [set('managed', managed, true), set('user', user, false)];
+      expect(effectiveDisableAllHooks(all)).toEqual({ value: true, source: 'managed' });
+      expect(effectiveDisableAllHooks([...all].reverse())).toEqual({ value: true, source: 'managed' });
+    });
+
+    it('managed false beats a local true', () => {
+      expect(effectiveDisableAllHooks([set('local', local, true), set('managed', managed, false)])).toEqual({ value: false, source: 'managed' });
+    });
+
+    it('DW_1_1 local overrides project overrides user-local overrides user', () => {
+      expect(effectiveDisableAllHooks([set('user', user, true), set('user', userLocal, false)])).toEqual({ value: false, source: 'user' });
+      expect(effectiveDisableAllHooks([set('user', userLocal, true), set('project', project, false)])).toEqual({ value: false, source: 'project' });
+      expect(effectiveDisableAllHooks([set('project', project, false), set('local', local, true), set('user', user, false)])).toEqual({
+        value: true,
+        source: 'local',
+      });
     });
   });
 

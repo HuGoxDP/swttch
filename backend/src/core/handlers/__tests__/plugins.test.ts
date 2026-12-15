@@ -30,6 +30,12 @@ describe('getPluginsHandler', () => {
     ack({ status: 'ok', plugins: [{ id: 'a@m' }] });
   });
 
+  it('DW_1_3 ACKs scopeSupported next to the plugins', async () => {
+    m.list.mockResolvedValue({ plugins: [], scopeSupported: true });
+    await getPluginsHandler('c1', msg(MessageType.GET_PLUGINS), connections, bridge);
+    ack({ status: 'ok', plugins: [], scopeSupported: true });
+  });
+
   it('works without a payload', async () => {
     m.list.mockResolvedValue({ plugins: [] });
     await getPluginsHandler('c1', msg(MessageType.GET_PLUGINS), connections, bridge);
@@ -53,7 +59,14 @@ describe('setPluginEnabledHandler', () => {
   it('DW_3_1 forwards name, enabled and workingDir and ACKs the result', async () => {
     m.set.mockResolvedValue({ status: 'ok' });
     await setPluginEnabledHandler('c1', msg(MessageType.SET_PLUGIN_ENABLED, { name: 'a@m', enabled: true, workingDir: '/p' }), connections, bridge);
-    expect(m.set).toHaveBeenCalledWith('a@m', true, '/p');
+    expect(m.set).toHaveBeenCalledWith('a@m', true, '/p', undefined);
+    ack({ status: 'ok' });
+  });
+
+  it('DW_1_2 forwards scope as the fourth argument', async () => {
+    m.set.mockResolvedValue({ status: 'ok' });
+    await setPluginEnabledHandler('c1', msg(MessageType.SET_PLUGIN_ENABLED, { name: 'a@m', enabled: false, scope: 'local', workingDir: '/p' }), connections, bridge);
+    expect(m.set).toHaveBeenCalledWith('a@m', false, '/p', 'local');
     ack({ status: 'ok' });
   });
 

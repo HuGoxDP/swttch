@@ -34,6 +34,7 @@ export function useHooks(workingDir: string | null | undefined): UseHooksResult 
       return {
         entries: res.entries,
         disableAllHooks: res.disableAllHooks === true,
+        disableAllHooksSource: ['user', 'project', 'local', 'managed'].includes(res.disableAllHooksSource as string) ? res.disableAllHooksSource! : null,
         unreadable: Array.isArray(res.unreadable) ? res.unreadable : [],
       };
     },

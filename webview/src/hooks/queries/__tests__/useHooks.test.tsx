@@ -16,7 +16,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={createTestQueryClient()}>{children}</QueryClientProvider>;
 }
 
-const ok = { status: 'ok', entries: [{ event: 'Stop' }], disableAllHooks: true, unreadable: [{ file: 'f', reason: 'r' }] };
+const ok = { status: 'ok', entries: [{ event: 'Stop' }], disableAllHooks: true, disableAllHooksSource: 'managed', unreadable: [{ file: 'f', reason: 'r' }] };
 
 beforeEach(() => {
   mockSend.mockReset().mockImplementation(async (type: MessageType) => (type === MessageType.GET_HOOKS ? ok : { status: 'ok' }));
@@ -27,7 +27,7 @@ describe('useHooks', () => {
     const { result } = renderHook(() => useHooks('/p'), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(mockSend).toHaveBeenCalledWith(MessageType.GET_HOOKS, { workingDir: '/p' });
-    expect(result.current.data).toEqual({ entries: ok.entries, disableAllHooks: true, unreadable: ok.unreadable });
+    expect(result.current.data).toEqual({ entries: ok.entries, disableAllHooks: true, disableAllHooksSource: 'managed', unreadable: ok.unreadable });
     expect(result.current.error).toBeNull();
   });
 
@@ -35,8 +35,15 @@ describe('useHooks', () => {
     mockSend.mockResolvedValue({ status: 'ok', entries: [] });
     const { result } = renderHook(() => useHooks(null), { wrapper });
     await waitFor(() => expect(result.current.data).not.toBeNull());
-    expect(result.current.data).toEqual({ entries: [], disableAllHooks: false, unreadable: [] });
+    expect(result.current.data).toEqual({ entries: [], disableAllHooks: false, disableAllHooksSource: null, unreadable: [] });
     expect(mockSend).toHaveBeenCalledWith(MessageType.GET_HOOKS, { workingDir: undefined });
+  });
+
+  it('drops an unknown disableAllHooksSource', async () => {
+    mockSend.mockResolvedValue({ status: 'ok', entries: [], disableAllHooksSource: 'plugin' });
+    const { result } = renderHook(() => useHooks(null), { wrapper });
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+    expect(result.current.data?.disableAllHooksSource).toBeNull();
   });
 
   it.each([
