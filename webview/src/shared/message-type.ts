@@ -263,6 +263,8 @@ export enum MessageType {
   DEACTIVATE_LICENSE = 'DEACTIVATE_LICENSE',
   /** Poll www for a sponsor key minted for this install id and auto-activate it (copy/paste-free). inbound webview→backend */
   CHECK_SPONSOR = 'CHECK_SPONSOR',
+  /** Turn the local test sponsorship (sponsor features without a key, saved in test-sponsor.json) on or off, as {on}. inbound webview→backend */
+  SET_TEST_SPONSOR = 'SET_TEST_SPONSOR',
   /** List the machines this sponsor license is active on. inbound webview→backend */
   GET_SPONSOR_DEVICES = 'GET_SPONSOR_DEVICES',
   /** Sign one machine out of this sponsor license (the key itself stays valid). inbound webview→backend */

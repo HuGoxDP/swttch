@@ -63,6 +63,7 @@ import { verifyLicenseHandler } from './verifyLicense';
 import { getSponsorStatusHandler } from './getSponsorStatus';
 import { deactivateLicenseHandler } from './deactivateLicense';
 import { checkSponsorHandler } from './checkSponsor';
+import { setTestSponsorHandler } from './setTestSponsor';
 import {
   getSponsorDevicesHandler,
   removeSponsorDeviceHandler,
@@ -412,6 +413,9 @@ export async function handleMessage(
       break;
     case MessageType.CHECK_SPONSOR:
       await checkSponsorHandler(connectionId, message, connections, bridge);
+      break;
+    case MessageType.SET_TEST_SPONSOR:
+      await setTestSponsorHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.GET_SPONSOR_DEVICES:
       await getSponsorDevicesHandler(connectionId, message, connections, bridge);

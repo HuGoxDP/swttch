@@ -919,6 +919,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "Le cœur de ce projet reste open source, et toutes les fonctionnalités communautaires resteront accessibles à tous, avec ou sans parrainage.",
+
+    "testSwitch": {
+
+      "on": "Le mode test est activé",
+
+      "off": "Le mode test est désactivé",
+
+      "revoke": "Révoquer",
+
+      "grant": "Accorder"
+
+    },
     "deactivated": {
       "title": "Le soutien est désactivé sur cet appareil",
       "description": "Vous avez effacé la clé ici, les fonctionnalités de mécène sont donc désactivées sur cet appareil.",

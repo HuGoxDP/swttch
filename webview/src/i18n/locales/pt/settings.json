@@ -919,6 +919,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "O núcleo deste projeto continua open source, e todas as funcionalidades da comunidade seguirão disponíveis para todos, com apoio ou sem.",
+
+    "testSwitch": {
+
+      "on": "O modo de teste está ativado",
+
+      "off": "O modo de teste está desativado",
+
+      "revoke": "Revogar",
+
+      "grant": "Conceder"
+
+    },
     "deactivated": {
       "title": "O apoio está desligado neste dispositivo",
       "description": "Você limpou a chave aqui, então os recursos de apoiador estão desligados neste dispositivo.",

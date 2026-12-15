@@ -915,6 +915,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "這個專案的核心依然是開源的，所有社群功能無論是否贊助，今後都可以繼續使用。",
+
+    "testSwitch": {
+
+      "on": "測試模式已開啟",
+
+      "off": "測試模式已關閉",
+
+      "revoke": "撤銷",
+
+      "grant": "授予"
+
+    },
     "deactivated": {
       "title": "本裝置已關閉贊助功能",
       "description": "你在本裝置清除了贊助金鑰，因此贊助功能已關閉。",

@@ -915,6 +915,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "这个项目的核心依然是开源的，所有社区功能无论是否赞助，今后都可以继续使用。",
+
+    "testSwitch": {
+
+      "on": "测试模式已开启",
+
+      "off": "测试模式已关闭",
+
+      "revoke": "撤销",
+
+      "grant": "授予"
+
+    },
     "deactivated": {
       "title": "本设备已关闭赞助功能",
       "description": "你在本设备清除了赞助密钥，因此赞助功能已关闭。",

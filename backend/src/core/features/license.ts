@@ -6,6 +6,7 @@ import { readLiveOauthAccount } from './live-credentials';
 import { buildDeviceName } from './deviceName';
 import { atomicWriteFile } from './atomic-json';
 import { ccgHomeDir } from '../../config/ccg-home';
+import { isTestSponsorOn } from './test-sponsor';
 
 // Sponsor license storage + remote verification.
 //
@@ -375,6 +376,8 @@ export async function clearDeactivation(): Promise<void> {
  * a network failure — see revalidateStoredLicense for the fail-open rules.
  */
 export async function getSponsorStatus(): Promise<SponsorStatus> {
+  // Local test switch (Settings > Sponsor): sponsor features without a key.
+  if (await isTestSponsorOn()) return { isSponsor: true, status: LICENSE_STATUS_ACTIVE, tier: 'test' };
   // Imported lazily: license-revalidation reads/writes the license through this
   // module, so a top-level import would make the two files circular.
   const { revalidateStoredLicense } = await import('./license-revalidation');

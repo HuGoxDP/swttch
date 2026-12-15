@@ -919,6 +919,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "Der Kern dieses Projekts bleibt Open Source, und alle Community-Funktionen bleiben allen zugänglich — ob mit Förderung oder ohne.",
+
+    "testSwitch": {
+
+      "on": "Testmodus ist an",
+
+      "off": "Testmodus ist aus",
+
+      "revoke": "Entziehen",
+
+      "grant": "Gewähren"
+
+    },
     "deactivated": {
       "title": "Auf diesem Gerät ist die Förderung abgeschaltet",
       "description": "Du hast den Schlüssel hier entfernt, deshalb sind die Förderer-Funktionen auf diesem Gerät aus.",

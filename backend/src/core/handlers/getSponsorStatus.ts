@@ -2,6 +2,7 @@ import type { ConnectionManager } from '../../ws/connection-manager';
 import type { Bridge } from '../../bridge/bridge-interface';
 import type { IPCMessage } from '../types';
 import { getSponsorStatus } from '../features/license';
+import { isTestSponsorOn } from '../features/test-sponsor';
 import { MessageType } from '../../shared';
 
 /** Report the current sponsor entitlement (derived from the locally stored key). */
@@ -28,5 +29,6 @@ export async function getSponsorStatusHandler(
     // person from someone who never sponsored, whose screen looks identical
     // otherwise — while their subscription may still be charging them.
     deactivatedAt: sponsor.deactivatedAt,
+    testSponsor: await isTestSponsorOn(),
   });
 }

@@ -18,6 +18,8 @@ interface SponsorStatusResponse {
   cancellable?: boolean;
   /** Set only when this device switched sponsorship off; ISO 8601. */
   deactivatedAt?: string;
+  /** Local test sponsorship switch. */
+  testSponsor?: boolean;
   error?: string;
 }
 
@@ -46,6 +48,7 @@ interface SponsorState {
   price: SponsorPrice | null;
   cancellable: boolean;
   deactivatedAt: string | null;
+  testSponsor: boolean;
 }
 
 export interface VerifyResult {
@@ -87,6 +90,10 @@ export interface UseSponsorStatusResult {
    * for sponsorship on this device. Resolves to whether a key is now active.
    */
   checkByInstall: () => Promise<boolean>;
+  /** Whether the local test sponsorship is on. */
+  testSponsor: boolean;
+  /** Turn the local test sponsorship on or off. */
+  setTestSponsor: (on: boolean) => Promise<void>;
 }
 
 function useSponsorStatusQuery(): UseQueryResult<SponsorState, Error> {
@@ -106,6 +113,7 @@ function useSponsorStatusQuery(): UseQueryResult<SponsorState, Error> {
           price: res.price ?? null,
           cancellable: res.cancellable === true,
           deactivatedAt: res.deactivatedAt ?? null,
+          testSponsor: res.testSponsor === true,
         };
       }
       throw new Error(res?.error ?? 'Failed to load sponsor status');
@@ -169,6 +177,14 @@ export function useSponsorStatus(): UseSponsorStatusResult {
     return res?.isSponsor === true;
   }, [send, invalidate]);
 
+  const setTestSponsor = useCallback(
+    async (on: boolean) => {
+      await send(MessageType.SET_TEST_SPONSOR, { on });
+      invalidate();
+    },
+    [send, invalidate],
+  );
+
   return {
     isSponsor: query.data?.isSponsor ?? false,
     licenseKey: query.data?.licenseKey ?? null,
@@ -183,5 +199,7 @@ export function useSponsorStatus(): UseSponsorStatusResult {
     verify,
     deactivate,
     checkByInstall,
+    testSponsor: query.data?.testSponsor ?? false,
+    setTestSponsor,
   };
 }

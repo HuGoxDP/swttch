@@ -919,6 +919,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "The core of this project remains open source, and every community feature stays available to everyone, sponsor or not.",
+
+    "testSwitch": {
+
+      "on": "Test mode is on",
+
+      "off": "Test mode is off",
+
+      "revoke": "Revoke",
+
+      "grant": "Grant"
+
+    },
     "deactivated": {
       "title": "Sponsorship is switched off on this device",
       "description": "You cleared the sponsor key here, so sponsor features are off on this device.",

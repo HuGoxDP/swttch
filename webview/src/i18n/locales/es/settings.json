@@ -919,6 +919,18 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "El núcleo de este proyecto sigue siendo de código abierto, y todas las funciones de la comunidad continuarán disponibles para todos, con patrocinio o sin él.",
+
+    "testSwitch": {
+
+      "on": "El modo de prueba está activado",
+
+      "off": "El modo de prueba está desactivado",
+
+      "revoke": "Revocar",
+
+      "grant": "Conceder"
+
+    },
     "deactivated": {
       "title": "El patrocinio está desactivado en este dispositivo",
       "description": "Borraste la clave aquí, así que las funciones de patrocinador están desactivadas en este dispositivo.",

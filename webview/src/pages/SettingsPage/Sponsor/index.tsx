@@ -8,6 +8,7 @@ import { SponsorTabs, SponsorTab } from './SponsorTabs';
 import { SponsorBenefitsSection } from './SponsorBenefitsSection';
 import { SponsorDevicesSection } from './SponsorDevicesSection';
 import { SponsorBillingSection } from './SponsorBillingSection';
+import { TestSponsorToggle } from './TestSponsorToggle';
 import { useBridgeContext } from '@/contexts/BridgeContext';
 import { useAccounts } from '@/hooks/queries/useAccounts';
 import { useSponsorStatus } from '@/hooks/queries/useSponsorStatus';
@@ -57,6 +58,8 @@ export function SponsorSettings() {
     cancelSubscription,
     checkByInstall,
     deactivatedAt,
+    testSponsor,
+    setTestSponsor,
   } = useSponsorStatus();
 
   /**
@@ -164,6 +167,7 @@ export function SponsorSettings() {
 
   return (
     <div className="max-w-2xl">
+      <TestSponsorToggle testSponsor={testSponsor} onChange={setTestSponsor} />
       <div className="flex items-center gap-2.5 mb-5">
         <HeartIcon className="w-5 h-5 text-accent-primary" />
         <h2 className="text-xl font-semibold text-text-primary">
