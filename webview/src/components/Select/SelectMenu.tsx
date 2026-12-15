@@ -150,13 +150,15 @@ export function SelectMenu(props: Props) {
               type="button"
               role="option"
               aria-selected={isSelected}
+              aria-disabled={option.disabled || undefined}
+              disabled={option.disabled}
               onClick={() => onSelect(option.value)}
               onMouseEnter={() => onActivate(index)}
               className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-start text-sm transition-colors ${
                 isActive ? 'bg-surface-hover' : ''
               } ${isSelected ? 'text-text-primary' : 'text-text-secondary'} ${
                 option.italic ? 'italic text-text-tertiary' : ''
-              }`}
+              } ${option.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
             >
               <span className="truncate" style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}>{option.label}</span>
               <span className="flex flex-shrink-0 items-center gap-2">

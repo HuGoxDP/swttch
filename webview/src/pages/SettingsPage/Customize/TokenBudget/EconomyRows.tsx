@@ -8,7 +8,7 @@ import { useTranslation } from '@/i18n';
 import { Route, useRouter } from '@/router';
 import { storedModelEffort } from '@/types/effort';
 import { useClaudeDisplaySettings, useIsOverriddenByProject } from '@/utils/settingsScope';
-import { SettingRow } from '../../common';
+import { SETTING_INPUT_CLASS, SettingRow } from '../../common';
 import { useScopedSave } from './useScopedSave';
 import {
   MIN_AUTO_COMPACT_WINDOW,
@@ -20,9 +20,8 @@ import {
 
 const DOCS = 'https://code.claude.com/docs/en/settings-reference';
 const SUBAGENT_MODEL = 'CLAUDE_CODE_SUBAGENT_MODEL';
-const INPUT_CLASS =
-  'w-56 bg-surface-overlay border border-border-default rounded-lg px-3 py-1.5 text-sm text-text-primary placeholder-text-tertiary';
-const SELECT_CLASS = 'bg-surface-overlay border border-border-default rounded-lg px-3 py-1.5 text-sm text-text-primary';
+// Capped, not fixed: a fixed w-56 overflows a panel narrower than the row, and `md:` follows the viewport, not the panel.
+const INPUT_CLASS = `w-full max-w-56 ${SETTING_INPUT_CLASS}`;
 
 /** What every economy row shares: override/inherit marks, reset link and the official badge for one key. */
 function useRowChrome(key: string, docAnchor: string) {
@@ -225,39 +224,53 @@ export function ModelEffortRow() {
   const models = effortModels(controlResponse);
   const shown = displaySettings.modelSettings as Record<string, Record<string, unknown>> | undefined;
 
+  const list =
+    models.length === 0 ? (
+      <p className="text-sm text-text-tertiary">{t('customize.tokenBudget.modelEffort.unavailable')}</p>
+    ) : (
+      <ul className="flex flex-col gap-3">
+        {models.map(({ model, levels }) => {
+          const options: SelectOption[] = [
+            { value: AUTO, label: t('customize.tokenBudget.modelEffort.auto') },
+            ...levels.map((l) => ({ value: l, label: l })),
+          ];
+          return (
+            <li key={model} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-text-primary">
+              <span className="min-w-0 flex-1 basis-40 break-all" dir="ltr">{model}</span>
+              <Select
+                value={storedModelEffort(shown, model) ?? AUTO}
+                options={options}
+                ariaLabel={`${t('customize.tokenBudget.modelEffort.label')}: ${model}`}
+                className={SETTING_INPUT_CLASS}
+                onChange={(level) =>
+                  void save('modelSettings', withModelEffort(scopeSettings.modelSettings, model, level === AUTO ? null : level))
+                }
+              />
+            </li>
+          );
+        })}
+      </ul>
+    );
+
   return (
     <SettingRow
       label={t('customize.tokenBudget.modelEffort.label')}
       description={t('customize.tokenBudget.modelEffort.description')}
       {...chrome}
+      // The list is the row's `below`, so it spans the card rather than squeezing into the control column.
+      // SettingRow only dims its control column, so a project-overridden key is made inert here too.
+      below={
+        <div
+          className={`mt-3 ${chrome.isOverridden ? 'cursor-not-allowed opacity-40 pointer-events-none select-none' : ''}`}
+          aria-disabled={chrome.isOverridden || undefined}
+          data-testid="model-effort-list"
+        >
+          {list}
+          <RowError message={error} />
+        </div>
+      }
     >
-      {models.length === 0 ? (
-        <p className="text-sm text-text-tertiary">{t('customize.tokenBudget.modelEffort.unavailable')}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {models.map(({ model, levels }) => {
-            const options: SelectOption[] = [
-              { value: AUTO, label: t('customize.tokenBudget.modelEffort.auto') },
-              ...levels.map((l) => ({ value: l, label: l })),
-            ];
-            return (
-              <li key={model} className="flex items-center justify-between gap-3 text-sm text-text-primary">
-                <span className="break-all">{model}</span>
-                <Select
-                  value={storedModelEffort(shown, model) ?? AUTO}
-                  options={options}
-                  ariaLabel={`${t('customize.tokenBudget.modelEffort.label')}: ${model}`}
-                  className={SELECT_CLASS}
-                  onChange={(level) =>
-                    void save('modelSettings', withModelEffort(scopeSettings.modelSettings, model, level === AUTO ? null : level))
-                  }
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <RowError message={error} />
+      {null}
     </SettingRow>
   );
 }

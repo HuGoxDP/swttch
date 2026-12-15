@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useWorkingDir } from '@/contexts/WorkingDirContext';
 import { useContextReport } from '@/hooks/queries/useContextReport';
 import { useTranslation } from '@/i18n';
+import { SettingSection } from '../../common';
+import { RefreshButton } from '../RefreshButton';
 import { BudgetBreakdown } from './BudgetBreakdown';
 import {
   AlwaysThinkingRow,
@@ -26,19 +28,21 @@ export function TokenBudgetSettings() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between gap-2">
         <h2 className="text-xl font-semibold text-text-primary">{t('nav.token-budget')}</h2>
-        <button type="button" onClick={refresh} disabled={loading} className="text-sm text-accent-primary disabled:opacity-50">
-          {t('customize.tokenBudget.refresh')}
-        </button>
+        <RefreshButton onClick={refresh} loading={loading} />
       </div>
       {budget && <BudgetBreakdown budget={budget} />}
-      <AutoCompactWindowRow />
-      <DisableConnectorsRow />
-      <SubagentModelRow />
-      <AlwaysThinkingRow />
-      <ModelEffortRow />
-      <ArtifactsLinkRow />
+      <SettingSection>
+        <AutoCompactWindowRow />
+        <DisableConnectorsRow />
+        <SubagentModelRow />
+        <AlwaysThinkingRow />
+      </SettingSection>
+      <SettingSection>
+        <ModelEffortRow />
+        <ArtifactsLinkRow />
+      </SettingSection>
     </div>
   );
 }

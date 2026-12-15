@@ -5,3 +5,4 @@ export * from './SettingDescription';
 export * from './ShortcutInput';
 export * from './SettingRow';
 export * from './SettingSection';
+export * from './controlStyles';

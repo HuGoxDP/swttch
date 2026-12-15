@@ -39,6 +39,12 @@ const hookEntry = (over: Partial<HookEntry> = {}): HookEntry => ({
   ...over,
 });
 
+/** Opens a shared Select by its accessible name and picks an option. */
+const choose = async (name: string, option: string) => {
+  await userEvent.click(screen.getByRole('button', { name }));
+  await userEvent.click(screen.getByRole('option', { name: option }));
+};
+
 const load = (entries: HookEntry[], extra: Partial<GetHooksResponse> = {}) => {
   h.hooks.data = { entries, disableAllHooks: false, disableAllHooksSource: null, unreadable: [], ...extra };
 };
@@ -66,7 +72,8 @@ describe('HooksSettings list', () => {
       hookEntry({ source: 'managed', file: '/etc/managed.json', command: 'm.sh', readOnly: true }),
     ]);
     render(<HooksSettings />);
-    expect(screen.getAllByRole('heading', { level: 3 }).map((n) => n.textContent)).toEqual(['Stop', 'SessionStart']);
+    // The page title, then one section heading per event.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((n) => n.textContent)).toEqual(['Hooks', 'Stop', 'SessionStart']);
     expect(screen.getAllByTestId('hook-source').map((n) => n.textContent)).toEqual(['Local', 'User', 'Project', 'Plugin', 'Managed']);
     expect(screen.getByText('/plug/hooks/hooks.json')).toBeTruthy();
     expect(screen.getByText('/proj/.claude/settings.local.json')).toBeTruthy();
@@ -181,8 +188,8 @@ describe('HooksSettings add', () => {
     render(<HooksSettings />);
     await userEvent.click(screen.getByRole('button', { name: 'Add hook' }));
     const form = screen.getByRole('form', { name: 'Add hook' });
-    await userEvent.selectOptions(within(form).getByLabelText('Scope'), 'local');
-    await userEvent.selectOptions(within(form).getByLabelText('Event'), 'SessionStart');
+    await choose('Scope', 'Local');
+    await choose('Event', 'SessionStart');
     await userEvent.type(within(form).getByLabelText('Command'), 'echo started');
     await userEvent.type(within(form).getByLabelText('Timeout (seconds)'), '10');
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
@@ -209,7 +216,7 @@ describe('HooksSettings add', () => {
     load([]);
     render(<HooksSettings />);
     await userEvent.click(screen.getByRole('button', { name: 'Add hook' }));
-    await userEvent.selectOptions(screen.getByLabelText('Type'), 'prompt');
+    await choose('Type', 'Prompt');
     expect(screen.queryByLabelText('Command')).toBeNull();
     await userEvent.type(screen.getByLabelText('Prompt'), 'is this ok?');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -236,18 +243,19 @@ describe('HooksSettings add', () => {
     load([]);
     render(<HooksSettings />);
     await userEvent.click(screen.getByRole('button', { name: 'Add hook' }));
-    const projectOption = screen.getByRole('option', { name: 'Project' }) as HTMLOptionElement;
-    const localOption = screen.getByRole('option', { name: 'Local' }) as HTMLOptionElement;
-    expect(projectOption.disabled).toBe(true);
-    expect(localOption.disabled).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Scope' }));
+    expect((screen.getByRole('option', { name: 'Project' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('option', { name: 'Local' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('option', { name: 'User' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('DW_2_4 a scope whose file is unreadable is unavailable and shows why', async () => {
     load([], { unreadable: [{ file: '/proj/.claude/settings.json', reason: 'bad json', scope: 'project' }] });
     render(<HooksSettings />);
     await userEvent.click(screen.getByRole('button', { name: 'Add hook' }));
-    expect((screen.getByRole('option', { name: 'Project' }) as HTMLOptionElement).disabled).toBe(true);
-    expect((screen.getByRole('option', { name: 'User' }) as HTMLOptionElement).disabled).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Scope' }));
+    expect((screen.getByRole('option', { name: 'Project' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('option', { name: 'User' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('keeps the form open and shows the reason when the save is refused', async () => {

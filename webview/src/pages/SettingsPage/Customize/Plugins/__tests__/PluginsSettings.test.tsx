@@ -64,7 +64,7 @@ describe('PluginsSettings list', () => {
     render(<PluginsSettings />);
     expect(screen.getByRole('heading', { level: 2, name: 'Plugins' })).toBeTruthy();
     expect(screen.getByText('alpha')).toBeTruthy();
-    expect(screen.getByText(/mk · Version 1\.0 · user/)).toBeTruthy();
+    expect(screen.getByText(/mk · Version 1\.0 · User/)).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Enable alpha' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('switch', { name: /Enable beta plugin/ }).getAttribute('aria-checked')).toBe('false');
     expect(h.usePlugins).toHaveBeenCalledWith('/proj', false);
@@ -186,7 +186,7 @@ describe('PluginsSettings toggles', () => {
     ];
     render(<PluginsSettings />);
     expect(screen.getAllByRole('switch', { name: 'Enable dup' })).toHaveLength(1);
-    expect(screen.getByText(/user/)).toBeTruthy();
+    expect(screen.getByText(/User/)).toBeTruthy();
     await userEvent.click(sw('Enable dup'));
     expect(h.plugins.setEnabled).toHaveBeenCalledWith('dup@mk', false, undefined);
     await userEvent.click(sw('Enable solo'));

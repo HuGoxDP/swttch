@@ -6,6 +6,8 @@ import { useWorkingDir } from '@/contexts/WorkingDirContext';
 import { useHooks } from '@/hooks/queries/useHooks';
 import { useTranslation } from '@/i18n';
 import type { HookEntry, HookScope } from '@/shared';
+import { SETTING_BUTTON_CLASS, SettingSection } from '../../common';
+import { TabError, TabMessage } from '../TabMessage';
 import { DisableAllHooksRow } from './DisableAllHooksRow';
 import { HookEntryRow } from './HookEntryRow';
 import { HookForm } from './HookForm';
@@ -40,7 +42,8 @@ export function HooksSettings() {
     unavailable.local = t('customize.hooks.form.noProject');
   }
   for (const u of data?.unreadable ?? []) {
-    if (u.scope) unavailable[u.scope] = t('customize.hooks.unreadable', { file: u.file, reason: u.reason });
+    // The path and reason are in the alert above the list; repeating them here would show the message twice.
+    if (u.scope) unavailable[u.scope] = t('customize.hooks.form.unreadableScope');
   }
 
   const submit = async (draft: HookDraft) => {
@@ -76,27 +79,19 @@ export function HooksSettings() {
   const groups = groupByEvent(entries);
   let body;
   if (error) {
-    body = (
-      <div role="alert" className="text-sm text-state-error-fg">
-        <p className="break-words">{t('customize.hooks.loadFailed', { error })}</p>
-        <button type="button" onClick={refresh} className="mt-2 rounded-md border border-border-default px-3 py-1 hover:bg-surface-raised">
-          {t('customize.retry')}
-        </button>
-      </div>
-    );
+    body = <TabError message={t('customize.hooks.loadFailed', { error })} onRetry={refresh} />;
   } else if (!isConnected && !data) {
-    body = <p className="text-sm text-text-tertiary">{t('customize.notConnected')}</p>;
+    body = <TabMessage>{t('customize.notConnected')}</TabMessage>;
   } else if (isLoading || !data) {
-    body = <p className="text-sm text-text-tertiary">{t('customize.loading')}</p>;
+    body = <TabMessage>{t('customize.loading')}</TabMessage>;
   } else if (groups.length === 0) {
-    body = <p className="text-sm text-text-tertiary">{t('customize.hooks.empty')}</p>;
+    body = <TabMessage>{t('customize.hooks.empty')}</TabMessage>;
   } else {
     body = (
-      <div className="space-y-4">
+      <>
         {groups.map((group) => (
-          <section key={group.event}>
-            <h3 className="mb-1 text-xs font-medium text-text-tertiary" dir="ltr">{group.event}</h3>
-            <ul className="divide-y divide-border-subtle rounded-lg border border-border-default bg-surface-raised">
+          <SettingSection key={group.event} title={<span dir="ltr">{group.event}</span>}>
+            <ul>
               {group.entries.map((entry, i) => (
                 <HookEntryRow
                   key={`${entry.file}-${entry.event}-${i}`}
@@ -107,37 +102,39 @@ export function HooksSettings() {
                 />
               ))}
             </ul>
-          </section>
+          </SettingSection>
         ))}
-      </div>
+      </>
     );
   }
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold text-text-primary">{t('nav.hooks')}</h2>
         <button
           type="button"
           disabled={!data || !!error}
           onClick={() => setForm({ target: null, initial: EMPTY_DRAFT })}
-          className="rounded-md border border-border-default px-3 py-1 text-sm hover:bg-surface-raised disabled:opacity-50"
+          className={SETTING_BUTTON_CLASS}
         >
           {t('customize.hooks.add')}
         </button>
       </div>
       {(data?.unreadable ?? []).map((u) => (
-        <p key={u.file} role="alert" className="mb-3 rounded-lg border border-state-error-border bg-state-error-bg p-3 text-sm text-state-error-fg break-words">
+        <p key={u.file} role="alert" className="mb-3 rounded-lg border border-state-error-border bg-state-error-bg p-3 text-sm text-state-error-fg break-all">
           {t('customize.hooks.unreadable', { file: u.file, reason: u.reason })}
         </p>
       ))}
       {data && (
-        <DisableAllHooksRow
-          disabled={data.disableAllHooks}
-          source={data.disableAllHooksSource}
-          hasProject={!!workingDirectory}
-          onChange={setDisableAllHooks}
-        />
+        <SettingSection>
+          <DisableAllHooksRow
+            disabled={data.disableAllHooks}
+            source={data.disableAllHooksSource}
+            hasProject={!!workingDirectory}
+            onChange={setDisableAllHooks}
+          />
+        </SettingSection>
       )}
       {form && (
         <HookForm

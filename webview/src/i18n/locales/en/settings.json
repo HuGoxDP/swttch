@@ -924,11 +924,9 @@
     "letterSignature": "— @yonghyun",
     "openSourceNote": "The core of this project remains open source, and every community feature stays available to everyone, sponsor or not.",
     "testSwitch": {
-      "on": "Test mode is on",
-      "off": "Test mode is off",
-      "revoke": "Revoke",
-      "grant": "Grant",
-      "failed": "Could not change test mode: {{error}}"
+      "failed": "Could not change test mode: {{error}}",
+      "label": "Sponsor test mode",
+      "description": "Turn on sponsor features without a key. Kept after a restart."
     },
     "deactivated": {
       "title": "Sponsorship is switched off on this device",
@@ -1074,8 +1072,16 @@
           "command": "Enter a command",
           "prompt": "Enter a prompt",
           "timeout": "Timeout must be a positive number"
-        }
-      }
+        },
+        "saving": "Saving…",
+        "unreadableScope": "This scope's file cannot be read. See the message above."
+      },
+      "type": {
+        "command": "Command",
+        "prompt": "Prompt"
+      },
+      "showMore": "Show more",
+      "showLess": "Show less"
     },
     "plugins": {
       "empty": "No plugins installed",
@@ -1097,7 +1103,9 @@
         "title": "Marketplaces",
         "empty": "No marketplaces configured",
         "failed": "Could not load marketplaces: {{error}}"
-      }
+      },
+      "clearSearch": "Clear search",
+      "installNote": "Plugins are installed with the claude CLI (claude plugin install). This list is read-only."
     },
     "outputStyles": {
       "label": "Output style",
@@ -1105,12 +1113,9 @@
       "missing": "{{name}} (not available)",
       "noProject": "Open a project to save a project setting.",
       "unavailable": "The output styles are not available yet.",
-      "empty": "The CLI reports no output styles.",
-      "listLabel": "Available output styles",
-      "active": "Active"
+      "empty": "The CLI reports no output styles."
     },
     "tokenBudget": {
-      "refresh": "Refresh",
       "noProject": "Open a project to save a project setting.",
       "breakdown": {
         "title": "Persistent prefix",

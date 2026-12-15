@@ -97,7 +97,7 @@ export function Select(props: Props) {
   const commit = useCallback(
     (index: number) => {
       const option = visibleOptions[index];
-      if (!option) return;
+      if (!option || option.disabled) return;
       onChange(option.value);
       close(true);
     },

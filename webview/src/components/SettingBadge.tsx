@@ -38,13 +38,18 @@ export enum SettingBadgeVariant {
    * back that works for every kind of control, switch and text field included.
    */
   ProjectValue = 'projectValue',
+  /**
+   * A plain chip that names where a thing comes from (a hook's settings layer). It has no glyph or
+   * tooltip text of its own: the caller passes `label`.
+   */
+  Source = 'source',
 }
 
 interface BadgeConfig {
-  /** i18n key (settings namespace) for the short glyph shown in the chip. */
-  labelKey: string;
-  /** i18n key (settings namespace) for the tooltip text. */
-  tooltipKey: string;
+  /** i18n key (settings namespace) for the short glyph shown in the chip; null when the caller supplies `label`. */
+  labelKey: string | null;
+  /** i18n key (settings namespace) for the tooltip text; null when the caller supplies `label`. */
+  tooltipKey: string | null;
   /** Tailwind colour classes for the chip. */
   className: string;
 }
@@ -75,10 +80,17 @@ const BADGE_CONFIG: Record<SettingBadgeVariant, BadgeConfig> = {
     tooltipKey: 'badges.projectValue',
     className: 'bg-state-warning-bg text-state-warning-fg',
   },
+  [SettingBadgeVariant.Source]: {
+    labelKey: null,
+    tooltipKey: null,
+    className: 'bg-surface-overlay text-text-secondary',
+  },
 };
 
 interface Props {
   variant: SettingBadgeVariant;
+  /** The chip's text, instead of the variant's glyph. Used by {@link SettingBadgeVariant.Source}; it also serves as the tooltip. */
+  label?: string;
   /** ClaudeNative only: official docs URL for this setting key (opens in _blank). */
   docHref?: string;
   /**
@@ -97,10 +109,10 @@ interface Props {
 }
 
 export function SettingBadge(props: Props) {
-  const { variant, docHref, tooltipOverride, action } = props;
+  const { variant, label, docHref, tooltipOverride, action } = props;
   const { t } = useTranslation('settings');
   const config = BADGE_CONFIG[variant];
-  const tooltipText = tooltipOverride ?? t(config.tooltipKey);
+  const tooltipText = tooltipOverride ?? (config.tooltipKey ? t(config.tooltipKey) : (label ?? ''));
 
   const hasLink = variant === SettingBadgeVariant.ClaudeNative && !!docHref;
   const content = action ? (
@@ -138,7 +150,7 @@ export function SettingBadge(props: Props) {
         aria-label={tooltipText}
         className={`inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded px-1 text-[0.65rem] font-semibold leading-none ${config.className}`}
       >
-        {t(config.labelKey)}
+        {label ?? (config.labelKey ? t(config.labelKey) : '')}
       </span>
     </Tooltip>
   );

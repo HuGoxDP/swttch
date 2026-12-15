@@ -58,7 +58,7 @@ beforeEach(() => {
 describe('TokenBudgetSettings breakdown', () => {
   it('DW_5.1 shows the prefix categories and their total from the report', () => {
     render(<TokenBudgetSettings />);
-    const section = screen.getByRole('region', { name: 'Persistent prefix' });
+    const section = screen.getByRole('heading', { name: 'Persistent prefix' }).closest('section')!;
     const rows = within(section).getAllByRole('listitem').map((li) => li.textContent);
     expect(rows[0]).toContain('System prompt');
     expect(rows[0]).toContain('2.7k');
@@ -70,7 +70,7 @@ describe('TokenBudgetSettings breakdown', () => {
   it('DW_5.3 a failed report hides only the breakdown; every setting row stays', () => {
     h.report = { usage: null, raw: null, error: 'boom', loading: false, refresh: vi.fn() };
     render(<TokenBudgetSettings />);
-    expect(screen.queryByRole('region', { name: 'Persistent prefix' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Persistent prefix' })).toBeNull();
     for (const name of ['Auto-compact window', 'Subagent model']) expect(input(name)).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Always-on thinking' })).toBeTruthy();
   });
@@ -78,7 +78,7 @@ describe('TokenBudgetSettings breakdown', () => {
   it('DW_5.3 an unparseable report (raw text, no usage) hides the breakdown too', () => {
     h.report = { usage: null, raw: 'not a report', error: null, loading: false, refresh: vi.fn() };
     render(<TokenBudgetSettings />);
-    expect(screen.queryByRole('region', { name: 'Persistent prefix' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Persistent prefix' })).toBeNull();
     expect(input('Subagent model')).toBeTruthy();
   });
 

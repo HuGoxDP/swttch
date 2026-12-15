@@ -46,11 +46,28 @@ beforeEach(() => {
 });
 
 describe('OutputStylesSettings', () => {
-  it('DW_4.1 lists every available style and marks only the active one', () => {
+  it('DW_4.1 the dropdown offers every available style, with the active one selected', () => {
     render(<OutputStylesSettings />);
-    const list = screen.getByRole('list', { name: 'Available output styles' });
-    const items = within(list).getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual(['default', 'ExplanatoryActive', 'Learning']);
+    fireEvent.click(trigger());
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
+    expect(options.map((o) => o.textContent?.replace('✓', ''))).toEqual(['default', 'Explanatory', 'Learning']);
+    expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+    expect(trigger().textContent).toContain('Explanatory');
+  });
+
+  it('DW_3.4 the styles are not listed a second time outside the dropdown', () => {
+    render(<OutputStylesSettings />);
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText('Active')).toBeNull();
+  });
+
+  it('DW_3.1 the row sits in a section card, and the empty and unavailable notices do too', () => {
+    const { container, rerender } = render(<OutputStylesSettings />);
+    expect(trigger().closest('section')).not.toBeNull();
+    h.cli = { controlResponse: null, isLoading: false };
+    rerender(<OutputStylesSettings />);
+    expect(screen.getByText('The output styles are not available yet.').closest('section')).not.toBeNull();
+    expect(container.querySelector('section h2')).toBeNull();
   });
 
   it('shows the active style as the dropdown value when nothing is saved', () => {
@@ -160,7 +177,7 @@ describe('OutputStylesSettings', () => {
 
 describe('Output styles strings', () => {
   it('DW_4.4 every locale carries every new key', () => {
-    const keys = ['label', 'description', 'missing', 'noProject', 'unavailable', 'empty', 'listLabel', 'active'];
+    const keys = ['label', 'description', 'missing', 'noProject', 'unavailable', 'empty'];
     const locales = Object.entries(resources);
     expect(locales).toHaveLength(12);
     for (const [locale, bundle] of locales) {

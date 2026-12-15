@@ -920,11 +920,9 @@
     "letterSignature": "— @yonghyun",
     "openSourceNote": "這個專案的核心依然是開源的，所有社群功能無論是否贊助，今後都可以繼續使用。",
     "testSwitch": {
-      "on": "測試模式已開啟",
-      "off": "測試模式已關閉",
-      "revoke": "撤銷",
-      "grant": "授予",
-      "failed": "無法變更測試模式：{{error}}"
+      "failed": "無法變更測試模式：{{error}}",
+      "label": "贊助者測試模式",
+      "description": "無需金鑰即可啟用贊助者功能。重新啟動後仍會保留。"
     },
     "deactivated": {
       "title": "本裝置已關閉贊助功能",
@@ -1070,8 +1068,16 @@
           "command": "請輸入指令",
           "prompt": "請輸入提示詞",
           "timeout": "逾時必須為正數"
-        }
-      }
+        },
+        "saving": "儲存中…",
+        "unreadableScope": "無法讀取此範圍的檔案。請參閱上方的訊息。"
+      },
+      "type": {
+        "command": "指令",
+        "prompt": "提示詞"
+      },
+      "showMore": "顯示更多",
+      "showLess": "收合"
     },
     "plugins": {
       "empty": "尚未安裝外掛程式",
@@ -1093,7 +1099,9 @@
         "title": "外掛程式市集",
         "empty": "尚未設定外掛程式市集",
         "failed": "無法載入外掛程式市集：{{error}}"
-      }
+      },
+      "clearSearch": "清除搜尋",
+      "installNote": "外掛程式透過 claude CLI 安裝（claude plugin install）。此清單為唯讀。"
     },
     "outputStyles": {
       "label": "輸出樣式",
@@ -1101,12 +1109,9 @@
       "missing": "{{name}}（無法使用）",
       "noProject": "請先開啟專案，再儲存專案設定。",
       "unavailable": "輸出樣式暫時無法使用。",
-      "empty": "CLI 未回報任何輸出樣式。",
-      "listLabel": "可用的輸出樣式",
-      "active": "目前"
+      "empty": "CLI 未回報任何輸出樣式。"
     },
     "tokenBudget": {
-      "refresh": "重新整理",
       "noProject": "請先開啟專案，才能儲存專案設定。",
       "breakdown": {
         "title": "常駐前綴",

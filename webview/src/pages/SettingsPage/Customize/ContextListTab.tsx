@@ -1,4 +1,4 @@
-import { ArrowPathIcon } from '@heroicons/react/24/outline';
+import { RefreshButton } from './RefreshButton';
 import { getAdapter } from '@/adapters';
 import { useWorkingDir } from '@/contexts/WorkingDirContext';
 import { useContextReport } from '@/hooks/queries/useContextReport';
@@ -138,16 +138,7 @@ export function ContextListTab({ kind }: { kind: ContextListKind }) {
               {t('customize.tokens', { tokens: `${approximate ? '~' : ''}${formatTokenCount(total)}` })}
             </span>
           )}
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={loading}
-            aria-label={t('customize.refresh')}
-            title={t('customize.refresh')}
-            className="p-1 rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
-          >
-            <ArrowPathIcon className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <RefreshButton onClick={refresh} loading={loading} />
         </div>
       </div>
       {body}

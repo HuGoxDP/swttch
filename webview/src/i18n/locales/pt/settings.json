@@ -924,11 +924,9 @@
     "letterSignature": "— @yonghyun",
     "openSourceNote": "O núcleo deste projeto continua open source, e todas as funcionalidades da comunidade seguirão disponíveis para todos, com apoio ou sem.",
     "testSwitch": {
-      "on": "O modo de teste está ativado",
-      "off": "O modo de teste está desativado",
-      "revoke": "Revogar",
-      "grant": "Conceder",
-      "failed": "Não foi possível alterar o modo de teste: {{error}}"
+      "failed": "Não foi possível alterar o modo de teste: {{error}}",
+      "label": "Modo de teste de patrocinador",
+      "description": "Ativa os recursos de patrocinador sem chave. Mantido após reiniciar."
     },
     "deactivated": {
       "title": "O apoio está desligado neste dispositivo",
@@ -1074,8 +1072,16 @@
           "command": "Digite um comando",
           "prompt": "Digite um prompt",
           "timeout": "O tempo limite deve ser um número positivo"
-        }
-      }
+        },
+        "saving": "Salvando…",
+        "unreadableScope": "Não é possível ler o arquivo deste escopo. Veja a mensagem acima."
+      },
+      "type": {
+        "command": "Comando",
+        "prompt": "Prompt"
+      },
+      "showMore": "Mostrar mais",
+      "showLess": "Mostrar menos"
     },
     "plugins": {
       "empty": "Nenhum plugin instalado",
@@ -1097,7 +1103,9 @@
         "title": "Marketplaces",
         "empty": "Nenhum marketplace configurado",
         "failed": "Não foi possível carregar os marketplaces: {{error}}"
-      }
+      },
+      "clearSearch": "Limpar pesquisa",
+      "installNote": "Os plugins são instalados com a CLI do claude (claude plugin install). Esta lista é somente leitura."
     },
     "outputStyles": {
       "label": "Estilo de saída",
@@ -1105,12 +1113,9 @@
       "missing": "{{name}} (indisponível)",
       "noProject": "Abra um projeto para salvar uma configuração de projeto.",
       "unavailable": "Os estilos de saída ainda não estão disponíveis.",
-      "empty": "A CLI não informa nenhum estilo de saída.",
-      "listLabel": "Estilos de saída disponíveis",
-      "active": "Ativo"
+      "empty": "A CLI não informa nenhum estilo de saída."
     },
     "tokenBudget": {
-      "refresh": "Atualizar",
       "noProject": "Abra um projeto para salvar uma configuração de projeto.",
       "breakdown": {
         "title": "Prefixo persistente",

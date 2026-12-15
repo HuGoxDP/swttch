@@ -920,11 +920,9 @@
     "letterSignature": "— @yonghyun",
     "openSourceNote": "이 프로젝트의 핵심은 여전히 오픈소스이며, 커뮤니티 기반의 모든 기능은 앞으로도 후원과 관계없이 누릴 수 있음을 명확히 합니다.",
     "testSwitch": {
-      "on": "테스트 모드가 켜져 있습니다",
-      "off": "테스트 모드가 꺼져 있습니다",
-      "revoke": "해제",
-      "grant": "부여",
-      "failed": "테스트 모드를 변경할 수 없습니다: {{error}}"
+      "failed": "테스트 모드를 변경할 수 없습니다: {{error}}",
+      "label": "스폰서 테스트 모드",
+      "description": "키 없이 스폰서 기능을 켭니다. 재시작 후에도 유지됩니다."
     },
     "deactivated": {
       "title": "이 기기에서 후원자 기능이 꺼져 있습니다",
@@ -1070,8 +1068,16 @@
           "command": "명령을 입력하세요",
           "prompt": "프롬프트를 입력하세요",
           "timeout": "제한 시간은 양수여야 합니다"
-        }
-      }
+        },
+        "saving": "저장 중…",
+        "unreadableScope": "이 범위의 파일을 읽을 수 없습니다. 위의 메시지를 확인하세요."
+      },
+      "type": {
+        "command": "명령",
+        "prompt": "프롬프트"
+      },
+      "showMore": "더 보기",
+      "showLess": "간단히 보기"
     },
     "plugins": {
       "empty": "설치된 플러그인이 없습니다",
@@ -1093,7 +1099,9 @@
         "title": "마켓플레이스",
         "empty": "구성된 마켓플레이스가 없습니다",
         "failed": "마켓플레이스를 불러올 수 없습니다: {{error}}"
-      }
+      },
+      "clearSearch": "검색 지우기",
+      "installNote": "플러그인은 claude CLI(claude plugin install)로 설치합니다. 이 목록은 읽기 전용입니다."
     },
     "outputStyles": {
       "label": "출력 스타일",
@@ -1101,12 +1109,9 @@
       "missing": "{{name}} (사용할 수 없음)",
       "noProject": "프로젝트 설정을 저장하려면 프로젝트를 여세요.",
       "unavailable": "출력 스타일을 아직 사용할 수 없습니다.",
-      "empty": "CLI가 보고한 출력 스타일이 없습니다.",
-      "listLabel": "사용 가능한 출력 스타일",
-      "active": "사용 중"
+      "empty": "CLI가 보고한 출력 스타일이 없습니다."
     },
     "tokenBudget": {
-      "refresh": "새로 고침",
       "noProject": "프로젝트 설정을 저장하려면 프로젝트를 여세요.",
       "breakdown": {
         "title": "상주 접두부",

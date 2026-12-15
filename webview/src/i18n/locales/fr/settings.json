@@ -924,11 +924,9 @@
     "letterSignature": "— @yonghyun",
     "openSourceNote": "Le cœur de ce projet reste open source, et toutes les fonctionnalités communautaires resteront accessibles à tous, avec ou sans parrainage.",
     "testSwitch": {
-      "on": "Le mode test est activé",
-      "off": "Le mode test est désactivé",
-      "revoke": "Révoquer",
-      "grant": "Accorder",
-      "failed": "Impossible de changer le mode test : {{error}}"
+      "failed": "Impossible de changer le mode test : {{error}}",
+      "label": "Mode test sponsor",
+      "description": "Active les fonctions de sponsor sans clé. Conservé après un redémarrage."
     },
     "deactivated": {
       "title": "Le soutien est désactivé sur cet appareil",
@@ -1074,8 +1072,16 @@
           "command": "Saisissez une commande",
           "prompt": "Saisissez un prompt",
           "timeout": "Le délai doit être un nombre positif"
-        }
-      }
+        },
+        "saving": "Enregistrement…",
+        "unreadableScope": "Le fichier de ce périmètre est illisible. Voir le message ci-dessus."
+      },
+      "type": {
+        "command": "Commande",
+        "prompt": "Prompt"
+      },
+      "showMore": "Afficher plus",
+      "showLess": "Afficher moins"
     },
     "plugins": {
       "empty": "Aucun plugin installé",
@@ -1097,7 +1103,9 @@
         "title": "Places de marché",
         "empty": "Aucune place de marché configurée",
         "failed": "Impossible de charger les places de marché : {{error}}"
-      }
+      },
+      "clearSearch": "Effacer la recherche",
+      "installNote": "Les plugins s'installent avec la CLI claude (claude plugin install). Cette liste est en lecture seule."
     },
     "outputStyles": {
       "label": "Style de sortie",
@@ -1105,12 +1113,9 @@
       "missing": "{{name}} (indisponible)",
       "noProject": "Ouvrez un projet pour enregistrer un réglage de projet.",
       "unavailable": "Les styles de sortie ne sont pas encore disponibles.",
-      "empty": "La CLI ne signale aucun style de sortie.",
-      "listLabel": "Styles de sortie disponibles",
-      "active": "Actif"
+      "empty": "La CLI ne signale aucun style de sortie."
     },
     "tokenBudget": {
-      "refresh": "Actualiser",
       "noProject": "Ouvrez un projet pour enregistrer un réglage de projet.",
       "breakdown": {
         "title": "Préfixe persistant",

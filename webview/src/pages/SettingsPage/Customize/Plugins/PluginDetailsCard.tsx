@@ -4,11 +4,13 @@ import { useTranslation } from '@/i18n';
 interface PluginDetailsCardProps {
   /** The CLI's id for the plugin; sent to `claude plugin details` as one argument. */
   id: string;
+  /** The DOM id the row's Details button points at with `aria-controls`. */
+  domId: string;
   workingDir: string | null | undefined;
 }
 
 /** What `claude plugin details` printed, with the always-on token forecast above it when one could be read. The text is always shown, so a changed CLI format loses nothing. */
-export function PluginDetailsCard({ id, workingDir }: PluginDetailsCardProps) {
+export function PluginDetailsCard({ id, domId, workingDir }: PluginDetailsCardProps) {
   const { t } = useTranslation('settings');
   const { data, isLoading, error } = usePluginDetails(id, workingDir);
 
@@ -29,5 +31,5 @@ export function PluginDetailsCard({ id, workingDir }: PluginDetailsCardProps) {
       </>
     );
   }
-  return <div className="border-t border-border-subtle bg-surface-raised px-4 py-3">{body}</div>;
+  return <div id={domId} className="py-3 border-b border-border-subtle last:border-b-0">{body}</div>;
 }

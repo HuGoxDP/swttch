@@ -48,15 +48,23 @@ beforeEach(() => {
 describe('SponsorSettings test switch', () => {
   it('renders the switch and turns it on', async () => {
     render(<SponsorSettings />, { wrapper });
-    await userEvent.click(screen.getByRole('button', { name: /grant/i }));
+    const toggle = screen.getByRole('switch', { name: 'Sponsor test mode' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(toggle);
     await waitFor(() => expect(mockSetTestSponsor).toHaveBeenCalledWith(true));
+  });
+
+  it('DW_3.3 is always visible, whatever the sponsor state (never gated behind a dev flag)', () => {
+    render(<SponsorSettings />, { wrapper });
+    expect(screen.getByRole('switch', { name: 'Sponsor test mode' })).toBeInTheDocument();
   });
 
   it('shows the on state and turns it off', async () => {
     mockTestSponsor = true;
     render(<SponsorSettings />, { wrapper });
-    expect(screen.getByText(/test mode is on/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /revoke/i }));
+    const toggle = screen.getByRole('switch', { name: 'Sponsor test mode' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(toggle);
     await waitFor(() => expect(mockSetTestSponsor).toHaveBeenCalledWith(false));
   });
 });
