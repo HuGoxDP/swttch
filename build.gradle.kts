@@ -195,6 +195,18 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>0.39.6 - Customize tabs polish and fixes</h3>
+            <ul>
+                <li>Fix the Plugins list disappearing while the available plugins load, and give each plugin installed in several scopes its own row</li>
+                <li>Fix plugin and hook switches accepting repeated clicks while saving; they now show the change at once and undo it if saving fails</li>
+                <li>Fix hook edits and deletes being lost when the list refreshed in the meantime</li>
+                <li>Fix managed settings being overridden by user settings for "disable all hooks" and for enabled plugins</li>
+                <li>Add choosing the scope for "disable all hooks" and showing which settings file sets it</li>
+                <li>Fix save failures in the Sponsor switch, Output styles and Token budget being swallowed; they are now shown</li>
+                <li>Fix Token budget fields losing what you type when settings refresh, and saving twice</li>
+                <li>Show "not connected" or an error with Retry instead of loading forever in Hooks and Plugins</li>
+                <li>Make the Customize tabs and the Sponsor switch look like the rest of Settings, fit a narrow side panel and support right-to-left languages</li>
+            </ul>
             <h3>0.39.5 - Customize settings tabs, and a local sponsor switch</h3>
             <ul>
                 <li>Add a Skills tab in Settings &gt; Customize that lists your skills with the token cost of each</li>
