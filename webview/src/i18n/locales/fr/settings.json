@@ -27,7 +27,8 @@
     "memory": "Mémoire",
     "hooks": "Hooks",
     "plugins": "Plugins",
-    "output-styles": "Styles de sortie"
+    "output-styles": "Styles de sortie",
+    "token-budget": "Budget de tokens"
   },
   "scope": {
     "label": "Portée des paramètres",
@@ -1098,6 +1099,46 @@
       "empty": "La CLI ne signale aucun style de sortie.",
       "listLabel": "Styles de sortie disponibles",
       "active": "Actif"
+    },
+    "tokenBudget": {
+      "refresh": "Actualiser",
+      "noProject": "Ouvrez un projet pour enregistrer un réglage de projet.",
+      "breakdown": {
+        "title": "Préfixe persistant",
+        "description": "Ce que chaque requête transporte avant votre premier message, d’après /context.",
+        "total": "Total : {{tokens}} tokens",
+        "used": "Contexte complet : {{used}} sur {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "Fenêtre de compactage auto",
+        "description": "Définit à quel point la fenêtre de contexte se remplit avant que Claude Code ne la compacte automatiquement. Un nombre de tokens, au moins 100000 ; laissez vide pour la valeur par défaut.\nKey: autoCompactWindow",
+        "placeholder": "par défaut",
+        "invalid": "Saisissez un nombre entier de tokens, au moins {{min}}."
+      },
+      "disableConnectors": {
+        "label": "Désactiver les connecteurs claude.ai",
+        "description": "Désactive les connecteurs MCP de claude.ai que Claude Code récupère lui-même.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "Modèle des sous-agents",
+        "description": "Le modèle par défaut des sous-agents, des équipiers d’équipe d’agents et des agents de workflow sans autre modèle attribué. Accepte un alias comme haiku ou un nom de modèle complet.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "Réflexion toujours active",
+        "description": "Désactive la réflexion étendue pour chaque session en mettant ceci à false. La réflexion est active par défaut, donc true ne change rien.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "Effort par défaut par modèle",
+        "description": "Enregistre un niveau d’effort pour chaque modèle utilisé.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "Auto",
+        "unavailable": "La CLI n’a encore listé aucun modèle avec niveau d’effort."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "L’outil Artifact et /slides se règlent dans l’onglet Général.\nKey: enableArtifact",
+        "open": "Ouvrir Général"
+      }
     }
   }
 }

@@ -27,7 +27,8 @@
     "memory": "Memória",
     "hooks": "Hooks",
     "plugins": "Plugins",
-    "output-styles": "Estilos de saída"
+    "output-styles": "Estilos de saída",
+    "token-budget": "Orçamento de tokens"
   },
   "scope": {
     "label": "Escopo das configurações",
@@ -1098,6 +1099,46 @@
       "empty": "A CLI não informa nenhum estilo de saída.",
       "listLabel": "Estilos de saída disponíveis",
       "active": "Ativo"
+    },
+    "tokenBudget": {
+      "refresh": "Atualizar",
+      "noProject": "Abra um projeto para salvar uma configuração de projeto.",
+      "breakdown": {
+        "title": "Prefixo persistente",
+        "description": "O que cada solicitação carrega antes da sua primeira mensagem, segundo /context.",
+        "total": "Total: {{tokens}} tokens",
+        "used": "Contexto completo: {{used}} de {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "Janela de autocompactação",
+        "description": "Define o quanto a janela de contexto enche antes de o Claude Code compactar automaticamente. Um número de tokens, de pelo menos 100000; deixe em branco para o padrão.\nKey: autoCompactWindow",
+        "placeholder": "padrão",
+        "invalid": "Informe um número inteiro de tokens, de pelo menos {{min}}."
+      },
+      "disableConnectors": {
+        "label": "Desativar conectores do claude.ai",
+        "description": "Desativa os conectores MCP do claude.ai que o Claude Code busca por conta própria.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "Modelo dos subagentes",
+        "description": "O modelo padrão dos subagentes, membros de equipes de agentes e agentes de workflow sem outro modelo atribuído. Aceita um alias como haiku ou um nome de modelo completo.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "Raciocínio sempre ativo",
+        "description": "Desativa o raciocínio estendido em todas as sessões ao definir isto como false. O raciocínio vem ativado por padrão, então true não muda nada.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "Esforço padrão por modelo",
+        "description": "Salva um nível de esforço para cada modelo que você usa.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "Auto",
+        "unavailable": "A CLI ainda não listou nenhum modelo com nível de esforço."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "A ferramenta Artifact e /slides são ligadas na aba Geral.\nKey: enableArtifact",
+        "open": "Abrir Geral"
+      }
     }
   }
 }

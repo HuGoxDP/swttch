@@ -66,7 +66,8 @@
     "mcpServers": "MCP 服务器",
     "managePlugins": "管理插件",
     "openInTerminal": "在终端中打开 Claude",
-    "openInDesktop": "在 Claude 桌面版中打开 (Code)"
+    "openInDesktop": "在 Claude 桌面版中打开 (Code)",
+    "tokenBudget": "令牌预算"
   },
   "settings": {
     "switchAccount": "切换账户",

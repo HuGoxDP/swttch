@@ -27,7 +27,8 @@
     "memory": "Speicher",
     "hooks": "Hooks",
     "plugins": "Plugins",
-    "output-styles": "Ausgabestile"
+    "output-styles": "Ausgabestile",
+    "token-budget": "Token-Budget"
   },
   "scope": {
     "label": "Einstellungsbereich",
@@ -1098,6 +1099,46 @@
       "empty": "Die CLI meldet keine Ausgabestile.",
       "listLabel": "Verfügbare Ausgabestile",
       "active": "Aktiv"
+    },
+    "tokenBudget": {
+      "refresh": "Aktualisieren",
+      "noProject": "Öffne ein Projekt, um eine Projekteinstellung zu speichern.",
+      "breakdown": {
+        "title": "Dauerhaftes Präfix",
+        "description": "Was jede Anfrage vor deiner ersten Nachricht mitträgt, aus /context.",
+        "total": "Gesamt: {{tokens}} Tokens",
+        "used": "Gesamter Kontext: {{used}} von {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "Auto-Compact-Fenster",
+        "description": "Legt fest, wie voll das Kontextfenster wird, bevor Claude Code automatisch komprimiert. Eine Token-Zahl, mindestens 100000; leer lassen für den Standard.\nKey: autoCompactWindow",
+        "placeholder": "Standard",
+        "invalid": "Gib eine ganze Token-Zahl ein, mindestens {{min}}."
+      },
+      "disableConnectors": {
+        "label": "claude.ai-Connectors deaktivieren",
+        "description": "Schaltet die claude.ai-MCP-Connectors aus, die Claude Code selbst abruft.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "Subagent-Modell",
+        "description": "Das Standardmodell für Subagents, Agent-Team-Mitglieder und Workflow-Agents, denen nicht anderweitig ein Modell zugewiesen ist. Akzeptiert einen Alias wie haiku oder einen vollständigen Modellnamen.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "Immer aktives Denken",
+        "description": "Schaltet erweitertes Denken für jede Sitzung aus, wenn du dies auf false setzt. Denken ist standardmäßig an, daher ändert true nichts.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "Standard-Aufwand pro Modell",
+        "description": "Speichert eine Aufwandsstufe für jedes Modell, das du nutzt.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "Auto",
+        "unavailable": "Die CLI hat noch kein Modell mit Aufwandsstufe gemeldet."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "Das Artifact-Tool und /slides werden im Tab Allgemein geschaltet.\nKey: enableArtifact",
+        "open": "Allgemein öffnen"
+      }
     }
   }
 }

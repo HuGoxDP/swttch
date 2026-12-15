@@ -27,7 +27,8 @@
     "memory": "メモリ",
     "hooks": "フック",
     "plugins": "プラグイン",
-    "output-styles": "出力スタイル"
+    "output-styles": "出力スタイル",
+    "token-budget": "トークン予算"
   },
   "scope": {
     "label": "設定の範囲",
@@ -1094,6 +1095,46 @@
       "empty": "CLI が出力スタイルを報告していません。",
       "listLabel": "利用可能な出力スタイル",
       "active": "使用中"
+    },
+    "tokenBudget": {
+      "refresh": "更新",
+      "noProject": "プロジェクト設定を保存するにはプロジェクトを開いてください。",
+      "breakdown": {
+        "title": "常駐プレフィックス",
+        "description": "最初のメッセージの前にすべてのリクエストが運ぶ内容（/context より）。",
+        "total": "合計: {{tokens}} トークン",
+        "used": "コンテキスト全体: {{used}} / {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "自動コンパクトのウィンドウ",
+        "description": "Claude Code が自動で圧縮するまでにコンテキストウィンドウをどこまで使うかを設定します。100000 以上のトークン数。空欄で既定値になります。\nKey: autoCompactWindow",
+        "placeholder": "既定",
+        "invalid": "{{min}} 以上の整数のトークン数を入力してください。"
+      },
+      "disableConnectors": {
+        "label": "claude.ai コネクタを無効化",
+        "description": "Claude Code が自分で取得する claude.ai の MCP コネクタをオフにします。\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "サブエージェントのモデル",
+        "description": "他の方法でモデルが割り当てられていないサブエージェント、エージェントチームのメンバー、ワークフローエージェントの既定モデル。haiku のようなエイリアスまたは完全なモデル名を指定できます。\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "常時思考",
+        "description": "これを false にすると、すべてのセッションで拡張思考がオフになります。思考は既定でオンのため、true では何も変わりません。\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "モデルごとの既定の工数",
+        "description": "使用するモデルごとに工数レベルを保存します。\nKey: modelSettings.<model>.effortLevel",
+        "auto": "自動",
+        "unavailable": "CLI はまだ工数レベルを持つモデルを返していません。"
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "Artifact ツールと /slides は「一般」タブで切り替えます。\nKey: enableArtifact",
+        "open": "「一般」を開く"
+      }
     }
   }
 }

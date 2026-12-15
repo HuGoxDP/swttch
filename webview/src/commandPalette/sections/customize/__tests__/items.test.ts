@@ -17,6 +17,7 @@ describe('customize palette items', () => {
     ['hooks', Route.SETTINGS_HOOKS],
     ['manage-plugins', Route.SETTINGS_PLUGINS],
     ['output-styles', Route.SETTINGS_OUTPUT_STYLES],
+    ['token-budget', Route.SETTINGS_TOKEN_BUDGET],
   ])('DW_2_4 %s is enabled and opens its settings tab', async (id, route) => {
     expect(byId(id).disabled).toBe(false);
     await byId(id).execute();

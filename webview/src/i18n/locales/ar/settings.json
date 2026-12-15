@@ -27,7 +27,8 @@
     "memory": "الذاكرة",
     "hooks": "الخطافات",
     "plugins": "الإضافات",
-    "output-styles": "أنماط الإخراج"
+    "output-styles": "أنماط الإخراج",
+    "token-budget": "ميزانية الرموز"
   },
   "scope": {
     "label": "نطاق الإعدادات",
@@ -1094,6 +1095,46 @@
       "empty": "لا تُبلغ واجهة CLI عن أي نمط إخراج.",
       "listLabel": "أنماط الإخراج المتاحة",
       "active": "نشط"
+    },
+    "tokenBudget": {
+      "refresh": "تحديث",
+      "noProject": "افتح مشروعًا لحفظ إعداد المشروع.",
+      "breakdown": {
+        "title": "البادئة الدائمة",
+        "description": "ما يحمله كل طلب قبل رسالتك الأولى، من /context.",
+        "total": "الإجمالي: {{tokens}} رمز",
+        "used": "السياق كاملًا: {{used}} من {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "نافذة الضغط التلقائي",
+        "description": "حدد مدى امتلاء نافذة السياق قبل أن يضغطها Claude Code تلقائيًا. عدد رموز لا يقل عن 100000؛ اتركه فارغًا للقيمة الافتراضية.\nKey: autoCompactWindow",
+        "placeholder": "الافتراضي",
+        "invalid": "أدخل عددًا صحيحًا من الرموز لا يقل عن {{min}}."
+      },
+      "disableConnectors": {
+        "label": "تعطيل موصلات claude.ai",
+        "description": "إيقاف موصلات MCP الخاصة بـ claude.ai التي يجلبها Claude Code بنفسه.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "نموذج الوكلاء الفرعيين",
+        "description": "النموذج الافتراضي للوكلاء الفرعيين وأعضاء فريق الوكلاء ووكلاء سير العمل الذين لم يُسند إليهم نموذج بطريقة أخرى. يقبل اسمًا مستعارًا مثل haiku أو اسم نموذج كاملًا.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "التفكير الدائم",
+        "description": "أوقف التفكير الموسّع في كل جلسة بضبط هذا على false. التفكير مفعّل افتراضيًا، لذا true لا يغيّر شيئًا.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "الجهد الافتراضي لكل نموذج",
+        "description": "احفظ مستوى جهد لكل نموذج تستخدمه.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "تلقائي",
+        "unavailable": "لم يعرض CLI بعد أي نموذج يقبل مستوى جهد."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "يُتحكم بأداة Artifact و/slides من تبويب عام.\nKey: enableArtifact",
+        "open": "فتح عام"
+      }
     }
   }
 }

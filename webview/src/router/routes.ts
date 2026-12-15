@@ -102,6 +102,7 @@ export enum Route {
   SETTINGS_HOOKS = 'settings/hooks',
   SETTINGS_PLUGINS = 'settings/plugins',
   SETTINGS_OUTPUT_STYLES = 'settings/output-styles',
+  SETTINGS_TOKEN_BUDGET = 'settings/token-budget',
   SWITCH_ACCOUNT = 'switch-account',
 }
 
@@ -322,6 +323,13 @@ export const ROUTE_META: Record<Route, RouteMeta> = {
     label: 'Output styles',
     icon: IconName.PAINT_BRUSH,
     description: 'Choose how Claude responds',
+    scopeSupport: 'both',
+  },
+  [Route.SETTINGS_TOKEN_BUDGET]: {
+    path: '/settings/token-budget',
+    label: 'Token budget',
+    icon: IconName.CHART_BAR_SQUARE,
+    description: 'What every request carries, and the settings that shrink it',
     scopeSupport: 'both',
   },
 };
@@ -545,6 +553,7 @@ export const SETTINGS_SUB_ROUTES: Route[] = [
   Route.SETTINGS_HOOKS,
   Route.SETTINGS_PLUGINS,
   Route.SETTINGS_OUTPUT_STYLES,
+  Route.SETTINGS_TOKEN_BUDGET,
   Route.SETTINGS_ACCOUNT,
   Route.SETTINGS_USAGE,
   Route.SETTINGS_TUNNEL,
@@ -563,6 +572,7 @@ export const CUSTOMIZE_SUB_ROUTES: Route[] = [
   Route.SETTINGS_HOOKS,
   Route.SETTINGS_PLUGINS,
   Route.SETTINGS_OUTPUT_STYLES,
+  Route.SETTINGS_TOKEN_BUDGET,
 ];
 
 /**

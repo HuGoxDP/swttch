@@ -27,7 +27,8 @@
     "memory": "حافظه",
     "hooks": "هوک‌ها",
     "plugins": "افزونه‌ها",
-    "output-styles": "سبک‌های خروجی"
+    "output-styles": "سبک‌های خروجی",
+    "token-budget": "بودجه توکن"
   },
   "scope": {
     "label": "دامنه تنظیمات",
@@ -1094,6 +1095,46 @@
       "empty": "CLI هیچ سبک خروجی‌ای گزارش نمی‌کند.",
       "listLabel": "سبک‌های خروجی موجود",
       "active": "فعال"
+    },
+    "tokenBudget": {
+      "refresh": "تازه‌سازی",
+      "noProject": "برای ذخیره تنظیم پروژه، یک پروژه باز کنید.",
+      "breakdown": {
+        "title": "پیشوند دائمی",
+        "description": "آنچه هر درخواست پیش از پیام اول شما حمل می‌کند، از /context.",
+        "total": "مجموع: {{tokens}} توکن",
+        "used": "کل زمینه: {{used}} از {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "پنجره فشرده‌سازی خودکار",
+        "description": "تعیین می‌کند پنجره زمینه تا چه حد پر شود تا Claude Code آن را خودکار فشرده کند. تعداد توکن، دست‌کم 100000؛ برای پیش‌فرض خالی بگذارید.\nKey: autoCompactWindow",
+        "placeholder": "پیش‌فرض",
+        "invalid": "یک عدد صحیح توکن دست‌کم {{min}} وارد کنید."
+      },
+      "disableConnectors": {
+        "label": "غیرفعال کردن رابط‌های claude.ai",
+        "description": "رابط‌های MCP مربوط به claude.ai را که Claude Code خودش دریافت می‌کند خاموش می‌کند.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "مدل زیرعامل",
+        "description": "مدل پیش‌فرض زیرعامل‌ها، اعضای تیم عامل و عامل‌های گردش‌کار که مدلی به روش دیگر ندارند. یک نام مستعار مانند haiku یا نام کامل مدل را می‌پذیرد.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "تفکر همیشه روشن",
+        "description": "با تنظیم این مقدار روی false، تفکر گسترده در همه نشست‌ها خاموش می‌شود. تفکر به‌طور پیش‌فرض روشن است، پس true تغییری نمی‌دهد.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "تلاش پیش‌فرض برای هر مدل",
+        "description": "برای هر مدلی که استفاده می‌کنید یک سطح تلاش ذخیره کنید.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "خودکار",
+        "unavailable": "CLI هنوز مدلی با سطح تلاش گزارش نکرده است."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "ابزار Artifact و /slides در زبانه عمومی تنظیم می‌شوند.\nKey: enableArtifact",
+        "open": "باز کردن عمومی"
+      }
     }
   }
 }

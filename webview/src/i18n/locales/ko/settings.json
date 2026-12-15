@@ -27,7 +27,8 @@
     "memory": "메모리",
     "hooks": "훅",
     "plugins": "플러그인",
-    "output-styles": "출력 스타일"
+    "output-styles": "출력 스타일",
+    "token-budget": "토큰 예산"
   },
   "scope": {
     "label": "설정 범위",
@@ -1094,6 +1095,46 @@
       "empty": "CLI가 보고한 출력 스타일이 없습니다.",
       "listLabel": "사용 가능한 출력 스타일",
       "active": "사용 중"
+    },
+    "tokenBudget": {
+      "refresh": "새로 고침",
+      "noProject": "프로젝트 설정을 저장하려면 프로젝트를 여세요.",
+      "breakdown": {
+        "title": "상주 접두부",
+        "description": "첫 메시지 전에 모든 요청이 싣고 가는 내용입니다(/context 기준).",
+        "total": "합계: {{tokens}} 토큰",
+        "used": "전체 컨텍스트: {{window}} 중 {{used}}"
+      },
+      "autoCompactWindow": {
+        "label": "자동 압축 창",
+        "description": "Claude Code가 자동으로 압축하기 전에 컨텍스트 창이 얼마나 차는지 설정합니다. 100000 이상의 토큰 수이며, 비우면 기본값입니다.\nKey: autoCompactWindow",
+        "placeholder": "기본값",
+        "invalid": "{{min}} 이상의 정수 토큰 수를 입력하세요."
+      },
+      "disableConnectors": {
+        "label": "claude.ai 커넥터 비활성화",
+        "description": "Claude Code가 직접 가져오는 claude.ai MCP 커넥터를 끕니다.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "서브에이전트 모델",
+        "description": "다른 방식으로 모델이 지정되지 않은 서브에이전트, 에이전트 팀원, 워크플로 에이전트의 기본 모델입니다. haiku 같은 별칭 또는 전체 모델 이름을 받습니다.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "항상 사고",
+        "description": "이 값을 false로 설정하면 모든 세션에서 확장 사고가 꺼집니다. 사고는 기본적으로 켜져 있어 true는 아무것도 바꾸지 않습니다.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "모델별 기본 노력 수준",
+        "description": "사용하는 모델마다 노력 수준을 저장합니다.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "자동",
+        "unavailable": "CLI가 아직 노력 수준을 지원하는 모델을 알려주지 않았습니다."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "Artifact 도구와 /slides는 일반 탭에서 켜고 끕니다.\nKey: enableArtifact",
+        "open": "일반 열기"
+      }
     }
   }
 }

@@ -66,7 +66,8 @@
     "mcpServers": "MCP-серверы",
     "managePlugins": "Управление плагинами",
     "openInTerminal": "Открыть Claude в терминале",
-    "openInDesktop": "Открыть в Claude Desktop (Code)"
+    "openInDesktop": "Открыть в Claude Desktop (Code)",
+    "tokenBudget": "Бюджет токенов"
   },
   "settings": {
     "switchAccount": "Сменить аккаунт",

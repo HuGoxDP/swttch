@@ -66,7 +66,8 @@
     "mcpServers": "Serveurs MCP",
     "managePlugins": "Gérer les plugins",
     "openInTerminal": "Ouvrir Claude dans le terminal",
-    "openInDesktop": "Ouvrir dans Claude Desktop (Code)"
+    "openInDesktop": "Ouvrir dans Claude Desktop (Code)",
+    "tokenBudget": "Budget de tokens"
   },
   "settings": {
     "switchAccount": "Changer de compte",

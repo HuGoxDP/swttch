@@ -22,6 +22,13 @@ export const getCustomizeItems = (): StaticItem[] => [
     },
     keywords: [enKeyword('commandPalette:customize.outputStyles')],
   }),
+  new StaticItem('token-budget', i18n.t('commandPalette:customize.tokenBudget'), {
+    disabled: false,
+    action: async () => {
+      await openSettingsAt(Route.SETTINGS_TOKEN_BUDGET);
+    },
+    keywords: [enKeyword('commandPalette:customize.tokenBudget')],
+  }),
   new StaticItem('agents', i18n.t('commandPalette:customize.agents'), {
     disabled: false,
     action: async () => {

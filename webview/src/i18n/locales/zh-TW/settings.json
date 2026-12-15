@@ -27,7 +27,8 @@
     "memory": "記憶",
     "hooks": "鉤子",
     "plugins": "外掛程式",
-    "output-styles": "輸出樣式"
+    "output-styles": "輸出樣式",
+    "token-budget": "權杖預算"
   },
   "scope": {
     "label": "設定範圍",
@@ -1094,6 +1095,46 @@
       "empty": "CLI 未回報任何輸出樣式。",
       "listLabel": "可用的輸出樣式",
       "active": "目前"
+    },
+    "tokenBudget": {
+      "refresh": "重新整理",
+      "noProject": "請先開啟專案，才能儲存專案設定。",
+      "breakdown": {
+        "title": "常駐前綴",
+        "description": "每個請求在你的第一則訊息之前攜帶的內容，來自 /context。",
+        "total": "總計：{{tokens}} 個權杖",
+        "used": "完整脈絡：{{used}} / {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "自動壓縮視窗",
+        "description": "設定脈絡視窗填到多滿時 Claude Code 自動壓縮。權杖數，至少 100000；留空使用預設值。\nKey: autoCompactWindow",
+        "placeholder": "預設",
+        "invalid": "請輸入不小於 {{min}} 的整數權杖數。"
+      },
+      "disableConnectors": {
+        "label": "停用 claude.ai 連接器",
+        "description": "關閉 Claude Code 自行取得的 claude.ai MCP 連接器。\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "子代理模型",
+        "description": "未以其他方式指定模型的子代理、代理團隊成員與工作流程代理所用的預設模型。可填 haiku 之類的別名或完整模型名稱。\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "一律開啟思考",
+        "description": "將此項設為 false 會在所有工作階段中關閉延伸思考。思考預設開啟，因此 true 不會改變任何行為。\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "各模型的預設努力等級",
+        "description": "為你使用的每個模型儲存一個努力等級。\nKey: modelSettings.<model>.effortLevel",
+        "auto": "自動",
+        "unavailable": "CLI 尚未列出任何支援努力等級的模型。"
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "Artifact 工具與 /slides 在「一般」分頁中開關。\nKey: enableArtifact",
+        "open": "開啟「一般」"
+      }
     }
   }
 }

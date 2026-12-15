@@ -66,7 +66,8 @@
     "mcpServers": "MCP 서버",
     "managePlugins": "플러그인 관리",
     "openInTerminal": "터미널에서 Claude 열기",
-    "openInDesktop": "Claude 데스크탑에서 열기 (Code)"
+    "openInDesktop": "Claude 데스크탑에서 열기 (Code)",
+    "tokenBudget": "토큰 예산"
   },
   "settings": {
     "switchAccount": "계정 전환",

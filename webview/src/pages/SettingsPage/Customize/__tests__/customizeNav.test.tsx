@@ -22,6 +22,11 @@ vi.mock('@/hooks/queries/useHooks', () => ({
   useHooks: () => ({ data: { entries: [], disableAllHooks: false, unreadable: [] }, isLoading: false, error: null, saveHooks: vi.fn(), setDisableAllHooks: vi.fn() }),
 }));
 vi.mock('@/contexts/CliConfigContext', () => ({ useCliConfig: () => ({ controlResponse: null, isLoading: true, refresh: vi.fn() }) }));
+vi.mock('@/contexts/ClaudeSettingsContext', () => {
+  const ctx = () => ({ scope: 'global', scopeSettings: {}, settings: {}, overrides: [], updateSetting: vi.fn(), resetToGlobal: vi.fn() });
+  return { useClaudeSettings: ctx, useClaudeSettingsOrNull: ctx };
+});
+vi.mock('@/contexts/SettingsContext', () => ({ useSettingsOrNull: () => null }));
 vi.mock('@/contexts/WorkingDirContext', () => ({ useWorkingDir: () => ({ workingDirectory: '/p' }) }));
 vi.mock('@/hooks', () => ({ useStaticDocumentTitle: vi.fn() }));
 vi.mock('../../SettingsLayout', () => ({
@@ -39,6 +44,7 @@ const TABS = [
   [Route.SETTINGS_HOOKS, 'Hooks'],
   [Route.SETTINGS_PLUGINS, 'Plugins'],
   [Route.SETTINGS_OUTPUT_STYLES, 'Output styles'],
+  [Route.SETTINGS_TOKEN_BUDGET, 'Token budget'],
 ] as const;
 
 beforeEach(() => {
@@ -46,16 +52,16 @@ beforeEach(() => {
 });
 
 describe('Customize group', () => {
-  it('DW_2_1 the sidebar shows the Customize heading and its seven entries', () => {
+  it('DW_2_1 the sidebar shows the Customize heading and its eight entries', () => {
     render(<SettingsSidebar mode={SidebarMode.FULL} open />);
     expect(screen.getByText('Customize')).toBeTruthy();
-    for (const name of ['MCP', 'Skills', 'Agents', 'Memory', 'Hooks', 'Plugins', 'Output styles']) {
+    for (const name of ['MCP', 'Skills', 'Agents', 'Memory', 'Hooks', 'Plugins', 'Output styles', 'Token budget']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });
 
-  it('DW_2_1 the seven entries are sub-routes with addresses that resolve back', () => {
-    expect(CUSTOMIZE_SUB_ROUTES).toHaveLength(7);
+  it('DW_2_1 the eight entries are sub-routes with addresses that resolve back', () => {
+    expect(CUSTOMIZE_SUB_ROUTES).toHaveLength(8);
     for (const r of CUSTOMIZE_SUB_ROUTES) {
       expect(SETTINGS_SUB_ROUTES).toContain(r);
       expect(pathToRoute(ROUTE_META[r].path)).toBe(r);
@@ -77,7 +83,7 @@ describe('Customize group', () => {
     expect(locales).toHaveLength(12);
     for (const [locale, bundle] of locales) {
       const s = bundle.settings as { nav: Record<string, string>; customize: Record<string, any> };
-      for (const k of ['customize', 'mcp', 'skills', 'agents', 'memory', 'hooks', 'plugins', 'output-styles']) {
+      for (const k of ['customize', 'mcp', 'skills', 'agents', 'memory', 'hooks', 'plugins', 'output-styles', 'token-budget']) {
         expect(typeof s.nav[k], `${locale} nav.${k}`).toBe('string');
       }
       for (const k of keys) expect(s.customize[k], `${locale} customize.${k}`).toBeTruthy();

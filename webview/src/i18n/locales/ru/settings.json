@@ -27,7 +27,8 @@
     "memory": "Память",
     "hooks": "Хуки",
     "plugins": "Плагины",
-    "output-styles": "Стили вывода"
+    "output-styles": "Стили вывода",
+    "token-budget": "Бюджет токенов"
   },
   "scope": {
     "label": "Область настроек",
@@ -1094,6 +1095,46 @@
       "empty": "CLI не сообщает ни одного стиля вывода.",
       "listLabel": "Доступные стили вывода",
       "active": "Активен"
+    },
+    "tokenBudget": {
+      "refresh": "Обновить",
+      "noProject": "Откройте проект, чтобы сохранить настройку проекта.",
+      "breakdown": {
+        "title": "Постоянный префикс",
+        "description": "Что несёт каждый запрос до вашего первого сообщения, по данным /context.",
+        "total": "Итого: {{tokens}} токенов",
+        "used": "Весь контекст: {{used}} из {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "Окно автосжатия",
+        "description": "Задаёт, насколько заполняется окно контекста, прежде чем Claude Code сожмёт его автоматически. Число токенов не меньше 100000; пусто — значение по умолчанию.\nKey: autoCompactWindow",
+        "placeholder": "по умолчанию",
+        "invalid": "Введите целое число токенов не меньше {{min}}."
+      },
+      "disableConnectors": {
+        "label": "Отключить коннекторы claude.ai",
+        "description": "Отключает MCP-коннекторы claude.ai, которые Claude Code получает сам.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "Модель субагентов",
+        "description": "Модель по умолчанию для субагентов, участников команд агентов и агентов рабочих процессов, которым модель не назначена иначе. Принимает псевдоним вроде haiku или полное имя модели.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "Всегда включённое мышление",
+        "description": "Если установить false, расширенное мышление отключается во всех сессиях. По умолчанию оно включено, поэтому true ничего не меняет.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "Усилие по умолчанию для модели",
+        "description": "Сохраняет уровень усилия для каждой используемой модели.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "Авто",
+        "unavailable": "CLI пока не сообщил ни об одной модели с уровнем усилия."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "Инструмент Artifact и /slides переключаются на вкладке «Общие».\nKey: enableArtifact",
+        "open": "Открыть «Общие»"
+      }
     }
   }
 }

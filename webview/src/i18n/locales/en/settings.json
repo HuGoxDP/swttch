@@ -27,7 +27,8 @@
     "memory": "Memory",
     "hooks": "Hooks",
     "plugins": "Plugins",
-    "output-styles": "Output styles"
+    "output-styles": "Output styles",
+    "token-budget": "Token budget"
   },
   "scope": {
     "label": "Settings scope",
@@ -1098,6 +1099,46 @@
       "empty": "The CLI reports no output styles.",
       "listLabel": "Available output styles",
       "active": "Active"
+    },
+    "tokenBudget": {
+      "refresh": "Refresh",
+      "noProject": "Open a project to save a project setting.",
+      "breakdown": {
+        "title": "Persistent prefix",
+        "description": "What every request carries before your first message, from /context.",
+        "total": "Total: {{tokens}} tokens",
+        "used": "Whole context: {{used}} of {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "Auto-compact window",
+        "description": "Set how full the context window gets before Claude Code compacts automatically. A number of tokens, at least 100000; leave blank for the default.\nKey: autoCompactWindow",
+        "placeholder": "default",
+        "invalid": "Enter a whole number of tokens, at least {{min}}."
+      },
+      "disableConnectors": {
+        "label": "Disable claude.ai connectors",
+        "description": "Turn off the claude.ai MCP connectors Claude Code fetches itself.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "Subagent model",
+        "description": "The default model for subagents, agent team teammates and workflow agents that aren't assigned a model another way. Accepts an alias such as haiku or a full model name.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "Always-on thinking",
+        "description": "Turn extended thinking off for every session by setting this to false. Thinking is on by default, so true changes nothing.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "Default effort per model",
+        "description": "Save an effort level for each model you use.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "Auto",
+        "unavailable": "The CLI has not listed any model that takes an effort level yet."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "The Artifact tool and /slides are switched in the General tab.\nKey: enableArtifact",
+        "open": "Open General"
+      }
     }
   }
 }

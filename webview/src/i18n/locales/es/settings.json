@@ -27,7 +27,8 @@
     "memory": "Memoria",
     "hooks": "Hooks",
     "plugins": "Plugins",
-    "output-styles": "Estilos de salida"
+    "output-styles": "Estilos de salida",
+    "token-budget": "Presupuesto de tokens"
   },
   "scope": {
     "label": "Ámbito de configuración",
@@ -1098,6 +1099,46 @@
       "empty": "La CLI no informa de ningún estilo de salida.",
       "listLabel": "Estilos de salida disponibles",
       "active": "Activo"
+    },
+    "tokenBudget": {
+      "refresh": "Actualizar",
+      "noProject": "Abre un proyecto para guardar un ajuste de proyecto.",
+      "breakdown": {
+        "title": "Prefijo persistente",
+        "description": "Lo que lleva cada solicitud antes de tu primer mensaje, según /context.",
+        "total": "Total: {{tokens}} tokens",
+        "used": "Contexto completo: {{used}} de {{window}}"
+      },
+      "autoCompactWindow": {
+        "label": "Ventana de autocompactación",
+        "description": "Define cuánto se llena la ventana de contexto antes de que Claude Code compacte automáticamente. Un número de tokens, de al menos 100000; déjalo vacío para el valor predeterminado.\nKey: autoCompactWindow",
+        "placeholder": "predeterminado",
+        "invalid": "Introduce un número entero de tokens, de al menos {{min}}."
+      },
+      "disableConnectors": {
+        "label": "Desactivar conectores de claude.ai",
+        "description": "Desactiva los conectores MCP de claude.ai que Claude Code obtiene por sí mismo.\nKey: disableClaudeAiConnectors"
+      },
+      "subagentModel": {
+        "label": "Modelo de subagentes",
+        "description": "El modelo predeterminado de los subagentes, miembros de equipos de agentes y agentes de flujo de trabajo sin otro modelo asignado. Acepta un alias como haiku o un nombre de modelo completo.\nKey: env.CLAUDE_CODE_SUBAGENT_MODEL",
+        "placeholder": "inherit"
+      },
+      "alwaysThinking": {
+        "label": "Pensamiento siempre activo",
+        "description": "Desactiva el pensamiento extendido en todas las sesiones al poner esto en false. El pensamiento está activado por defecto, así que true no cambia nada.\nKey: alwaysThinkingEnabled"
+      },
+      "modelEffort": {
+        "label": "Esfuerzo predeterminado por modelo",
+        "description": "Guarda un nivel de esfuerzo para cada modelo que uses.\nKey: modelSettings.<model>.effortLevel",
+        "auto": "Auto",
+        "unavailable": "La CLI aún no ha listado ningún modelo con nivel de esfuerzo."
+      },
+      "artifacts": {
+        "label": "Artifacts",
+        "description": "La herramienta Artifact y /slides se activan en la pestaña General.\nKey: enableArtifact",
+        "open": "Abrir General"
+      }
     }
   }
 }

@@ -26,3 +26,5 @@ export { HooksSettings } from './Hooks';
 export { PluginsSettings } from './Plugins';
 
 export { OutputStylesSettings } from './OutputStyles';
+
+export { TokenBudgetSettings } from './TokenBudget';
