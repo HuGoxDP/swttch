@@ -24,3 +24,5 @@ export function McpSettings() {
 export { HooksSettings } from './Hooks';
 
 export { PluginsSettings } from './Plugins';
+
+export { OutputStylesSettings } from './OutputStyles';

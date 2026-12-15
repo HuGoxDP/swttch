@@ -26,7 +26,8 @@
     "agents": "代理",
     "memory": "記憶",
     "hooks": "鉤子",
-    "plugins": "外掛程式"
+    "plugins": "外掛程式",
+    "output-styles": "輸出樣式"
   },
   "scope": {
     "label": "設定範圍",
@@ -1083,6 +1084,16 @@
         "empty": "尚未設定外掛程式市集",
         "failed": "無法載入外掛程式市集：{{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "輸出樣式",
+      "description": "設定輸出樣式以調整系統提示詞。\n鍵: outputStyle",
+      "missing": "{{name}}（無法使用）",
+      "noProject": "請先開啟專案，再儲存專案設定。",
+      "unavailable": "輸出樣式暫時無法使用。",
+      "empty": "CLI 未回報任何輸出樣式。",
+      "listLabel": "可用的輸出樣式",
+      "active": "目前"
     }
   }
 }

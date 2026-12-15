@@ -16,13 +16,14 @@ describe('customize palette items', () => {
     ['memory', Route.SETTINGS_MEMORY],
     ['hooks', Route.SETTINGS_HOOKS],
     ['manage-plugins', Route.SETTINGS_PLUGINS],
+    ['output-styles', Route.SETTINGS_OUTPUT_STYLES],
   ])('DW_2_4 %s is enabled and opens its settings tab', async (id, route) => {
     expect(byId(id).disabled).toBe(false);
     await byId(id).execute();
     expect(openSettingsAt).toHaveBeenCalledWith(route);
   });
 
-  it.each(['output-styles'])('DW_2_4 %s stays disabled', async (id) => {
+  it.each(['permissions'])('DW_2_4 %s stays disabled', async (id) => {
     expect(byId(id).disabled).toBe(true);
     await byId(id).execute();
     expect(openSettingsAt).not.toHaveBeenCalled();

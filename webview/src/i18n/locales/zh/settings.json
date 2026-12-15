@@ -26,7 +26,8 @@
     "agents": "智能体",
     "memory": "记忆",
     "hooks": "钩子",
-    "plugins": "插件"
+    "plugins": "插件",
+    "output-styles": "输出样式"
   },
   "scope": {
     "label": "设置范围",
@@ -1083,6 +1084,16 @@
         "empty": "未配置插件市场",
         "failed": "无法加载插件市场：{{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "输出样式",
+      "description": "配置输出样式以调整系统提示词。\n键: outputStyle",
+      "missing": "{{name}}（不可用）",
+      "noProject": "请先打开项目，再保存项目设置。",
+      "unavailable": "输出样式暂不可用。",
+      "empty": "CLI 未报告任何输出样式。",
+      "listLabel": "可用的输出样式",
+      "active": "当前"
     }
   }
 }

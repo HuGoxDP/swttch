@@ -26,7 +26,8 @@
     "agents": "Agents",
     "memory": "Mémoire",
     "hooks": "Hooks",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "output-styles": "Styles de sortie"
   },
   "scope": {
     "label": "Portée des paramètres",
@@ -1087,6 +1088,16 @@
         "empty": "Aucune place de marché configurée",
         "failed": "Impossible de charger les places de marché : {{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "Style de sortie",
+      "description": "Configure un style de sortie pour ajuster le prompt système.\nClé: outputStyle",
+      "missing": "{{name}} (indisponible)",
+      "noProject": "Ouvrez un projet pour enregistrer un réglage de projet.",
+      "unavailable": "Les styles de sortie ne sont pas encore disponibles.",
+      "empty": "La CLI ne signale aucun style de sortie.",
+      "listLabel": "Styles de sortie disponibles",
+      "active": "Actif"
     }
   }
 }

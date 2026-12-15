@@ -21,6 +21,7 @@ import {
   DocumentTextIcon,
   BoltIcon,
   PuzzlePieceIcon,
+  PaintBrushIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType, SVGProps } from 'react';
 // Imported from the parameter module rather than WorkingDirContext: that
@@ -54,6 +55,7 @@ export enum IconName {
   DOCUMENT_TEXT = 'DocumentTextIcon',
   BOLT = 'BoltIcon',
   PUZZLE_PIECE = 'PuzzlePieceIcon',
+  PAINT_BRUSH = 'PaintBrushIcon',
 }
 
 /**
@@ -99,6 +101,7 @@ export enum Route {
   SETTINGS_MEMORY = 'settings/memory',
   SETTINGS_HOOKS = 'settings/hooks',
   SETTINGS_PLUGINS = 'settings/plugins',
+  SETTINGS_OUTPUT_STYLES = 'settings/output-styles',
   SWITCH_ACCOUNT = 'switch-account',
 }
 
@@ -314,6 +317,13 @@ export const ROUTE_META: Record<Route, RouteMeta> = {
     description: 'Installed plugins, enable or disable them',
     scopeSupport: 'none',
   },
+  [Route.SETTINGS_OUTPUT_STYLES]: {
+    path: '/settings/output-styles',
+    label: 'Output styles',
+    icon: IconName.PAINT_BRUSH,
+    description: 'Choose how Claude responds',
+    scopeSupport: 'both',
+  },
 };
 
 /**
@@ -342,6 +352,7 @@ export const ICON_COMPONENTS: Record<IconName, ComponentType<SVGProps<SVGSVGElem
   [IconName.DOCUMENT_TEXT]: DocumentTextIcon,
   [IconName.BOLT]: BoltIcon,
   [IconName.PUZZLE_PIECE]: PuzzlePieceIcon,
+  [IconName.PAINT_BRUSH]: PaintBrushIcon,
 };
 
 /**
@@ -533,6 +544,7 @@ export const SETTINGS_SUB_ROUTES: Route[] = [
   Route.SETTINGS_MEMORY,
   Route.SETTINGS_HOOKS,
   Route.SETTINGS_PLUGINS,
+  Route.SETTINGS_OUTPUT_STYLES,
   Route.SETTINGS_ACCOUNT,
   Route.SETTINGS_USAGE,
   Route.SETTINGS_TUNNEL,
@@ -550,6 +562,7 @@ export const CUSTOMIZE_SUB_ROUTES: Route[] = [
   Route.SETTINGS_MEMORY,
   Route.SETTINGS_HOOKS,
   Route.SETTINGS_PLUGINS,
+  Route.SETTINGS_OUTPUT_STYLES,
 ];
 
 /**

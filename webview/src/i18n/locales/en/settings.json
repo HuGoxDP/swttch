@@ -26,7 +26,8 @@
     "agents": "Agents",
     "memory": "Memory",
     "hooks": "Hooks",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "output-styles": "Output styles"
   },
   "scope": {
     "label": "Settings scope",
@@ -1087,6 +1088,16 @@
         "empty": "No marketplaces configured",
         "failed": "Could not load marketplaces: {{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "Output style",
+      "description": "Configure an output style to adjust the system prompt.\nKey: outputStyle",
+      "missing": "{{name}} (not available)",
+      "noProject": "Open a project to save a project setting.",
+      "unavailable": "The output styles are not available yet.",
+      "empty": "The CLI reports no output styles.",
+      "listLabel": "Available output styles",
+      "active": "Active"
     }
   }
 }

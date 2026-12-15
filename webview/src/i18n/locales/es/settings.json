@@ -26,7 +26,8 @@
     "agents": "Agentes",
     "memory": "Memoria",
     "hooks": "Hooks",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "output-styles": "Estilos de salida"
   },
   "scope": {
     "label": "Ámbito de configuración",
@@ -1087,6 +1088,16 @@
         "empty": "No hay marketplaces configurados",
         "failed": "No se pudieron cargar los marketplaces: {{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "Estilo de salida",
+      "description": "Configura un estilo de salida para ajustar el prompt del sistema.\nClave: outputStyle",
+      "missing": "{{name}} (no disponible)",
+      "noProject": "Abre un proyecto para guardar un ajuste de proyecto.",
+      "unavailable": "Los estilos de salida aún no están disponibles.",
+      "empty": "La CLI no informa de ningún estilo de salida.",
+      "listLabel": "Estilos de salida disponibles",
+      "active": "Activo"
     }
   }
 }

@@ -26,7 +26,8 @@
     "agents": "Agenten",
     "memory": "Speicher",
     "hooks": "Hooks",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "output-styles": "Ausgabestile"
   },
   "scope": {
     "label": "Einstellungsbereich",
@@ -1087,6 +1088,16 @@
         "empty": "Keine Marktplätze konfiguriert",
         "failed": "Marktplätze konnten nicht geladen werden: {{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "Ausgabestil",
+      "description": "Legt einen Ausgabestil fest, der den System-Prompt anpasst.\nSchlüssel: outputStyle",
+      "missing": "{{name}} (nicht verfügbar)",
+      "noProject": "Öffne ein Projekt, um eine Projekteinstellung zu speichern.",
+      "unavailable": "Die Ausgabestile sind noch nicht verfügbar.",
+      "empty": "Die CLI meldet keine Ausgabestile.",
+      "listLabel": "Verfügbare Ausgabestile",
+      "active": "Aktiv"
     }
   }
 }

@@ -26,7 +26,8 @@
     "agents": "에이전트",
     "memory": "메모리",
     "hooks": "훅",
-    "plugins": "플러그인"
+    "plugins": "플러그인",
+    "output-styles": "출력 스타일"
   },
   "scope": {
     "label": "설정 범위",
@@ -1083,6 +1084,16 @@
         "empty": "구성된 마켓플레이스가 없습니다",
         "failed": "마켓플레이스를 불러올 수 없습니다: {{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "출력 스타일",
+      "description": "시스템 프롬프트를 조정하는 출력 스타일을 설정합니다.\n키: outputStyle",
+      "missing": "{{name}} (사용할 수 없음)",
+      "noProject": "프로젝트 설정을 저장하려면 프로젝트를 여세요.",
+      "unavailable": "출력 스타일을 아직 사용할 수 없습니다.",
+      "empty": "CLI가 보고한 출력 스타일이 없습니다.",
+      "listLabel": "사용 가능한 출력 스타일",
+      "active": "사용 중"
     }
   }
 }

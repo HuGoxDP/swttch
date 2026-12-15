@@ -26,7 +26,8 @@
     "agents": "エージェント",
     "memory": "メモリ",
     "hooks": "フック",
-    "plugins": "プラグイン"
+    "plugins": "プラグイン",
+    "output-styles": "出力スタイル"
   },
   "scope": {
     "label": "設定の範囲",
@@ -1083,6 +1084,16 @@
         "empty": "マーケットプレイスが設定されていません",
         "failed": "マーケットプレイスを読み込めませんでした: {{error}}"
       }
+    },
+    "outputStyles": {
+      "label": "出力スタイル",
+      "description": "システムプロンプトを調整する出力スタイルを設定します。\nキー: outputStyle",
+      "missing": "{{name}}（利用不可）",
+      "noProject": "プロジェクト設定を保存するには、プロジェクトを開いてください。",
+      "unavailable": "出力スタイルはまだ利用できません。",
+      "empty": "CLI が出力スタイルを報告していません。",
+      "listLabel": "利用可能な出力スタイル",
+      "active": "使用中"
     }
   }
 }

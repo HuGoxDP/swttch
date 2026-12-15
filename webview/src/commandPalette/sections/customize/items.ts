@@ -16,6 +16,10 @@ export const OPEN_MCP_MODAL_EVENT = 'open-mcp-modal';
  */
 export const getCustomizeItems = (): StaticItem[] => [
   new StaticItem('output-styles', i18n.t('commandPalette:customize.outputStyles'), {
+    disabled: false,
+    action: async () => {
+      await openSettingsAt(Route.SETTINGS_OUTPUT_STYLES);
+    },
     keywords: [enKeyword('commandPalette:customize.outputStyles')],
   }),
   new StaticItem('agents', i18n.t('commandPalette:customize.agents'), {
