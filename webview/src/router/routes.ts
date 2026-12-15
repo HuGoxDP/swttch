@@ -20,6 +20,7 @@ import {
   UserGroupIcon,
   DocumentTextIcon,
   BoltIcon,
+  PuzzlePieceIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType, SVGProps } from 'react';
 // Imported from the parameter module rather than WorkingDirContext: that
@@ -52,6 +53,7 @@ export enum IconName {
   USER_GROUP = 'UserGroupIcon',
   DOCUMENT_TEXT = 'DocumentTextIcon',
   BOLT = 'BoltIcon',
+  PUZZLE_PIECE = 'PuzzlePieceIcon',
 }
 
 /**
@@ -96,6 +98,7 @@ export enum Route {
   SETTINGS_AGENTS = 'settings/agents',
   SETTINGS_MEMORY = 'settings/memory',
   SETTINGS_HOOKS = 'settings/hooks',
+  SETTINGS_PLUGINS = 'settings/plugins',
   SWITCH_ACCOUNT = 'switch-account',
 }
 
@@ -304,6 +307,13 @@ export const ROUTE_META: Record<Route, RouteMeta> = {
     description: 'Commands Claude Code runs on events',
     scopeSupport: 'none',
   },
+  [Route.SETTINGS_PLUGINS]: {
+    path: '/settings/plugins',
+    label: 'Plugins',
+    icon: IconName.PUZZLE_PIECE,
+    description: 'Installed plugins, enable or disable them',
+    scopeSupport: 'none',
+  },
 };
 
 /**
@@ -331,6 +341,7 @@ export const ICON_COMPONENTS: Record<IconName, ComponentType<SVGProps<SVGSVGElem
   [IconName.USER_GROUP]: UserGroupIcon,
   [IconName.DOCUMENT_TEXT]: DocumentTextIcon,
   [IconName.BOLT]: BoltIcon,
+  [IconName.PUZZLE_PIECE]: PuzzlePieceIcon,
 };
 
 /**
@@ -521,6 +532,7 @@ export const SETTINGS_SUB_ROUTES: Route[] = [
   Route.SETTINGS_AGENTS,
   Route.SETTINGS_MEMORY,
   Route.SETTINGS_HOOKS,
+  Route.SETTINGS_PLUGINS,
   Route.SETTINGS_ACCOUNT,
   Route.SETTINGS_USAGE,
   Route.SETTINGS_TUNNEL,
@@ -537,6 +549,7 @@ export const CUSTOMIZE_SUB_ROUTES: Route[] = [
   Route.SETTINGS_AGENTS,
   Route.SETTINGS_MEMORY,
   Route.SETTINGS_HOOKS,
+  Route.SETTINGS_PLUGINS,
 ];
 
 /**

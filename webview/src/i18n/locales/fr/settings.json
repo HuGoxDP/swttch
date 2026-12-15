@@ -25,7 +25,8 @@
     "skills": "Skills",
     "agents": "Agents",
     "memory": "Mémoire",
-    "hooks": "Hooks"
+    "hooks": "Hooks",
+    "plugins": "Plugins"
   },
   "scope": {
     "label": "Portée des paramètres",
@@ -920,17 +921,11 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "Le cœur de ce projet reste open source, et toutes les fonctionnalités communautaires resteront accessibles à tous, avec ou sans parrainage.",
-
     "testSwitch": {
-
       "on": "Le mode test est activé",
-
       "off": "Le mode test est désactivé",
-
       "revoke": "Révoquer",
-
       "grant": "Accorder"
-
     },
     "deactivated": {
       "title": "Le soutien est désactivé sur cet appareil",
@@ -1070,6 +1065,27 @@
           "prompt": "Saisissez un prompt",
           "timeout": "Le délai doit être un nombre positif"
         }
+      }
+    },
+    "plugins": {
+      "empty": "Aucun plugin installé",
+      "loadFailed": "Impossible de charger les plugins : {{error}}",
+      "toggleFailed": "Impossible de modifier {{name}} : {{error}}",
+      "toggleLabel": "Activer {{name}}",
+      "version": "Version {{version}}",
+      "details": "Détails",
+      "hideDetails": "Masquer les détails",
+      "detailsFailed": "Impossible de charger les détails : {{error}}",
+      "tokens": "Ajoute environ {{tokens}} jetons à chaque session",
+      "showAvailable": "Afficher les plugins disponibles",
+      "availableTitle": "Plugins disponibles",
+      "search": "Rechercher des plugins disponibles",
+      "availableNone": "Aucun plugin disponible ne correspond",
+      "availableMore": "{{shown}} affichés sur {{total}}. Recherchez pour affiner la liste.",
+      "marketplaces": {
+        "title": "Places de marché",
+        "empty": "Aucune place de marché configurée",
+        "failed": "Impossible de charger les places de marché : {{error}}"
       }
     }
   }

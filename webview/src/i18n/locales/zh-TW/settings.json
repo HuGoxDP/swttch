@@ -25,7 +25,8 @@
     "skills": "技能",
     "agents": "代理",
     "memory": "記憶",
-    "hooks": "鉤子"
+    "hooks": "鉤子",
+    "plugins": "外掛程式"
   },
   "scope": {
     "label": "設定範圍",
@@ -916,17 +917,11 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "這個專案的核心依然是開源的，所有社群功能無論是否贊助，今後都可以繼續使用。",
-
     "testSwitch": {
-
       "on": "測試模式已開啟",
-
       "off": "測試模式已關閉",
-
       "revoke": "撤銷",
-
       "grant": "授予"
-
     },
     "deactivated": {
       "title": "本裝置已關閉贊助功能",
@@ -1066,6 +1061,27 @@
           "prompt": "請輸入提示詞",
           "timeout": "逾時必須為正數"
         }
+      }
+    },
+    "plugins": {
+      "empty": "尚未安裝外掛程式",
+      "loadFailed": "無法載入外掛程式：{{error}}",
+      "toggleFailed": "無法變更 {{name}}：{{error}}",
+      "toggleLabel": "啟用 {{name}}",
+      "version": "版本 {{version}}",
+      "details": "詳細資料",
+      "hideDetails": "隱藏詳細資料",
+      "detailsFailed": "無法載入詳細資料：{{error}}",
+      "tokens": "每個工作階段約增加 {{tokens}} 個權杖",
+      "showAvailable": "顯示可用的外掛程式",
+      "availableTitle": "可用的外掛程式",
+      "search": "搜尋可用的外掛程式",
+      "availableNone": "沒有符合的可用外掛程式",
+      "availableMore": "顯示 {{total}} 個中的 {{shown}} 個。請搜尋以縮小範圍。",
+      "marketplaces": {
+        "title": "外掛程式市集",
+        "empty": "尚未設定外掛程式市集",
+        "failed": "無法載入外掛程式市集：{{error}}"
       }
     }
   }

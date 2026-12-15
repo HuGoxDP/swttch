@@ -25,7 +25,8 @@
     "skills": "Skills",
     "agents": "Agents",
     "memory": "Memory",
-    "hooks": "Hooks"
+    "hooks": "Hooks",
+    "plugins": "Plugins"
   },
   "scope": {
     "label": "Settings scope",
@@ -920,17 +921,11 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "The core of this project remains open source, and every community feature stays available to everyone, sponsor or not.",
-
     "testSwitch": {
-
       "on": "Test mode is on",
-
       "off": "Test mode is off",
-
       "revoke": "Revoke",
-
       "grant": "Grant"
-
     },
     "deactivated": {
       "title": "Sponsorship is switched off on this device",
@@ -1070,6 +1065,27 @@
           "prompt": "Enter a prompt",
           "timeout": "Timeout must be a positive number"
         }
+      }
+    },
+    "plugins": {
+      "empty": "No plugins installed",
+      "loadFailed": "Could not load plugins: {{error}}",
+      "toggleFailed": "Could not change {{name}}: {{error}}",
+      "toggleLabel": "Enable {{name}}",
+      "version": "Version {{version}}",
+      "details": "Details",
+      "hideDetails": "Hide details",
+      "detailsFailed": "Could not load details: {{error}}",
+      "tokens": "Adds about {{tokens}} tokens to every session",
+      "showAvailable": "Show available plugins",
+      "availableTitle": "Available plugins",
+      "search": "Search available plugins",
+      "availableNone": "No available plugins match",
+      "availableMore": "Showing {{shown}} of {{total}}. Search to narrow the list.",
+      "marketplaces": {
+        "title": "Marketplaces",
+        "empty": "No marketplaces configured",
+        "failed": "Could not load marketplaces: {{error}}"
       }
     }
   }

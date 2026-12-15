@@ -13,6 +13,11 @@ vi.mock('@/hooks/useUpdateAvailable', () => ({ useUpdateAvailable: () => ({ hasU
 vi.mock('@/hooks/queries/useContextReport', () => ({
   useContextReport: () => ({ usage: null, raw: null, error: null, loading: false, refresh: vi.fn() }),
 }));
+vi.mock('@/hooks/queries/usePlugins', () => ({
+  usePlugins: () => ({ plugins: [], isLoading: false, error: null, refresh: vi.fn(), setEnabled: vi.fn() }),
+  usePluginDetails: () => ({ data: null, isLoading: false, error: null }),
+  usePluginMarketplaces: () => ({ marketplaces: [], isLoading: false, error: null }),
+}));
 vi.mock('@/hooks/queries/useHooks', () => ({
   useHooks: () => ({ data: { entries: [], disableAllHooks: false, unreadable: [] }, isLoading: false, error: null, saveHooks: vi.fn(), setDisableAllHooks: vi.fn() }),
 }));
@@ -31,6 +36,7 @@ const TABS = [
   [Route.SETTINGS_AGENTS, 'Agents'],
   [Route.SETTINGS_MEMORY, 'Memory'],
   [Route.SETTINGS_HOOKS, 'Hooks'],
+  [Route.SETTINGS_PLUGINS, 'Plugins'],
 ] as const;
 
 beforeEach(() => {
@@ -38,16 +44,16 @@ beforeEach(() => {
 });
 
 describe('Customize group', () => {
-  it('DW_2_1 the sidebar shows the Customize heading and its five entries', () => {
+  it('DW_2_1 the sidebar shows the Customize heading and its six entries', () => {
     render(<SettingsSidebar mode={SidebarMode.FULL} open />);
     expect(screen.getByText('Customize')).toBeTruthy();
-    for (const name of ['MCP', 'Skills', 'Agents', 'Memory', 'Hooks']) {
+    for (const name of ['MCP', 'Skills', 'Agents', 'Memory', 'Hooks', 'Plugins']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });
 
-  it('DW_2_1 the five entries are sub-routes with addresses that resolve back', () => {
-    expect(CUSTOMIZE_SUB_ROUTES).toHaveLength(5);
+  it('DW_2_1 the six entries are sub-routes with addresses that resolve back', () => {
+    expect(CUSTOMIZE_SUB_ROUTES).toHaveLength(6);
     for (const r of CUSTOMIZE_SUB_ROUTES) {
       expect(SETTINGS_SUB_ROUTES).toContain(r);
       expect(pathToRoute(ROUTE_META[r].path)).toBe(r);
@@ -69,7 +75,7 @@ describe('Customize group', () => {
     expect(locales).toHaveLength(12);
     for (const [locale, bundle] of locales) {
       const s = bundle.settings as { nav: Record<string, string>; customize: Record<string, any> };
-      for (const k of ['customize', 'mcp', 'skills', 'agents', 'memory', 'hooks']) {
+      for (const k of ['customize', 'mcp', 'skills', 'agents', 'memory', 'hooks', 'plugins']) {
         expect(typeof s.nav[k], `${locale} nav.${k}`).toBe('string');
       }
       for (const k of keys) expect(s.customize[k], `${locale} customize.${k}`).toBeTruthy();

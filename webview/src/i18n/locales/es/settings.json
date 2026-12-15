@@ -25,7 +25,8 @@
     "skills": "Skills",
     "agents": "Agentes",
     "memory": "Memoria",
-    "hooks": "Hooks"
+    "hooks": "Hooks",
+    "plugins": "Plugins"
   },
   "scope": {
     "label": "Ámbito de configuración",
@@ -920,17 +921,11 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "El núcleo de este proyecto sigue siendo de código abierto, y todas las funciones de la comunidad continuarán disponibles para todos, con patrocinio o sin él.",
-
     "testSwitch": {
-
       "on": "El modo de prueba está activado",
-
       "off": "El modo de prueba está desactivado",
-
       "revoke": "Revocar",
-
       "grant": "Conceder"
-
     },
     "deactivated": {
       "title": "El patrocinio está desactivado en este dispositivo",
@@ -1070,6 +1065,27 @@
           "prompt": "Escribe un prompt",
           "timeout": "El límite de tiempo debe ser un número positivo"
         }
+      }
+    },
+    "plugins": {
+      "empty": "No hay plugins instalados",
+      "loadFailed": "No se pudieron cargar los plugins: {{error}}",
+      "toggleFailed": "No se pudo cambiar {{name}}: {{error}}",
+      "toggleLabel": "Activar {{name}}",
+      "version": "Versión {{version}}",
+      "details": "Detalles",
+      "hideDetails": "Ocultar detalles",
+      "detailsFailed": "No se pudieron cargar los detalles: {{error}}",
+      "tokens": "Añade unos {{tokens}} tokens a cada sesión",
+      "showAvailable": "Mostrar plugins disponibles",
+      "availableTitle": "Plugins disponibles",
+      "search": "Buscar plugins disponibles",
+      "availableNone": "Ningún plugin disponible coincide",
+      "availableMore": "Mostrando {{shown}} de {{total}}. Busca para acotar la lista.",
+      "marketplaces": {
+        "title": "Marketplaces",
+        "empty": "No hay marketplaces configurados",
+        "failed": "No se pudieron cargar los marketplaces: {{error}}"
       }
     }
   }

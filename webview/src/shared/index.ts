@@ -41,3 +41,4 @@ export * from './page-entry';
 export * from './composer-draft';
 export * from './commit-message';
 export * from './hooks';
+export * from './plugins';

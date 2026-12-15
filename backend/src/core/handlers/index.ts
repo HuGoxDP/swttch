@@ -66,6 +66,7 @@ import { checkSponsorHandler } from './checkSponsor';
 import { setTestSponsorHandler } from './setTestSponsor';
 import { getHooksHandler } from './getHooks';
 import { saveHooksHandler } from './saveHooks';
+import { getPluginsHandler, setPluginEnabledHandler, getPluginDetailsHandler, getPluginMarketplacesHandler } from './plugins';
 import {
   getSponsorDevicesHandler,
   removeSponsorDeviceHandler,
@@ -426,6 +427,22 @@ export async function handleMessage(
 
     case MessageType.SAVE_HOOKS:
       await saveHooksHandler(connectionId, message, connections, bridge);
+      break;
+
+    case MessageType.GET_PLUGINS:
+      await getPluginsHandler(connectionId, message, connections, bridge);
+      break;
+
+    case MessageType.SET_PLUGIN_ENABLED:
+      await setPluginEnabledHandler(connectionId, message, connections, bridge);
+      break;
+
+    case MessageType.GET_PLUGIN_DETAILS:
+      await getPluginDetailsHandler(connectionId, message, connections, bridge);
+      break;
+
+    case MessageType.GET_PLUGIN_MARKETPLACES:
+      await getPluginMarketplacesHandler(connectionId, message, connections, bridge);
       break;
     case MessageType.GET_SPONSOR_DEVICES:
       await getSponsorDevicesHandler(connectionId, message, connections, bridge);

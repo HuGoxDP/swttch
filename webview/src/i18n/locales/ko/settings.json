@@ -25,7 +25,8 @@
     "skills": "스킬",
     "agents": "에이전트",
     "memory": "메모리",
-    "hooks": "훅"
+    "hooks": "훅",
+    "plugins": "플러그인"
   },
   "scope": {
     "label": "설정 범위",
@@ -916,17 +917,11 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "이 프로젝트의 핵심은 여전히 오픈소스이며, 커뮤니티 기반의 모든 기능은 앞으로도 후원과 관계없이 누릴 수 있음을 명확히 합니다.",
-
     "testSwitch": {
-
       "on": "테스트 모드가 켜져 있습니다",
-
       "off": "테스트 모드가 꺼져 있습니다",
-
       "revoke": "해제",
-
       "grant": "부여"
-
     },
     "deactivated": {
       "title": "이 기기에서 후원자 기능이 꺼져 있습니다",
@@ -1066,6 +1061,27 @@
           "prompt": "프롬프트를 입력하세요",
           "timeout": "제한 시간은 양수여야 합니다"
         }
+      }
+    },
+    "plugins": {
+      "empty": "설치된 플러그인이 없습니다",
+      "loadFailed": "플러그인을 불러올 수 없습니다: {{error}}",
+      "toggleFailed": "{{name}}을(를) 변경할 수 없습니다: {{error}}",
+      "toggleLabel": "{{name}} 사용",
+      "version": "버전 {{version}}",
+      "details": "세부 정보",
+      "hideDetails": "세부 정보 숨기기",
+      "detailsFailed": "세부 정보를 불러올 수 없습니다: {{error}}",
+      "tokens": "모든 세션에 약 {{tokens}} 토큰을 추가합니다",
+      "showAvailable": "사용 가능한 플러그인 표시",
+      "availableTitle": "사용 가능한 플러그인",
+      "search": "사용 가능한 플러그인 검색",
+      "availableNone": "일치하는 사용 가능한 플러그인이 없습니다",
+      "availableMore": "{{total}}개 중 {{shown}}개 표시 중. 검색하여 목록을 좁히세요.",
+      "marketplaces": {
+        "title": "마켓플레이스",
+        "empty": "구성된 마켓플레이스가 없습니다",
+        "failed": "마켓플레이스를 불러올 수 없습니다: {{error}}"
       }
     }
   }

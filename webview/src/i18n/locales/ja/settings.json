@@ -25,7 +25,8 @@
     "skills": "スキル",
     "agents": "エージェント",
     "memory": "メモリ",
-    "hooks": "フック"
+    "hooks": "フック",
+    "plugins": "プラグイン"
   },
   "scope": {
     "label": "設定の範囲",
@@ -916,17 +917,11 @@
     ],
     "letterSignature": "— @yonghyun",
     "openSourceNote": "このプロジェクトの中核は今もオープンソースであり、コミュニティ由来の機能はスポンサーであるかに関わらず、これからも利用できることを明言します。",
-
     "testSwitch": {
-
       "on": "テストモードはオンです",
-
       "off": "テストモードはオフです",
-
       "revoke": "取り消す",
-
       "grant": "付与する"
-
     },
     "deactivated": {
       "title": "このデバイスではスポンサー機能がオフになっています",
@@ -1066,6 +1061,27 @@
           "prompt": "プロンプトを入力してください",
           "timeout": "タイムアウトは正の数にしてください"
         }
+      }
+    },
+    "plugins": {
+      "empty": "インストール済みのプラグインはありません",
+      "loadFailed": "プラグインを読み込めませんでした: {{error}}",
+      "toggleFailed": "{{name}} を変更できませんでした: {{error}}",
+      "toggleLabel": "{{name}} を有効にする",
+      "version": "バージョン {{version}}",
+      "details": "詳細",
+      "hideDetails": "詳細を隠す",
+      "detailsFailed": "詳細を読み込めませんでした: {{error}}",
+      "tokens": "各セッションに約 {{tokens}} トークンを追加します",
+      "showAvailable": "利用可能なプラグインを表示",
+      "availableTitle": "利用可能なプラグイン",
+      "search": "利用可能なプラグインを検索",
+      "availableNone": "一致する利用可能なプラグインはありません",
+      "availableMore": "{{total}} 件中 {{shown}} 件を表示しています。検索して絞り込んでください。",
+      "marketplaces": {
+        "title": "マーケットプレイス",
+        "empty": "マーケットプレイスが設定されていません",
+        "failed": "マーケットプレイスを読み込めませんでした: {{error}}"
       }
     }
   }

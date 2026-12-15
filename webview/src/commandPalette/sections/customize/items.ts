@@ -52,6 +52,10 @@ export const getCustomizeItems = (): StaticItem[] => [
     },
   }),
   new StaticItem('manage-plugins', i18n.t('commandPalette:customize.managePlugins'), {
+    disabled: false,
+    action: async () => {
+      await openSettingsAt(Route.SETTINGS_PLUGINS);
+    },
     keywords: [enKeyword('commandPalette:customize.managePlugins')],
   }),
   new StaticItem('open-terminal', i18n.t('commandPalette:customize.openInTerminal'), {

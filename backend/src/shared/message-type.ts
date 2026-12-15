@@ -269,6 +269,14 @@ export enum MessageType {
   GET_HOOKS = 'GET_HOOKS',
   /** Write the `hooks` object and/or disableAllHooks into one scope's settings file only, as {scope, hooks?, disableAllHooks?, workingDir?}. inbound webview→backend */
   SAVE_HOOKS = 'SAVE_HOOKS',
+  /** List installed plugins (and the marketplaces' available ones) from claude plugin list --json, as {available?, workingDir?}. inbound webview→backend */
+  GET_PLUGINS = 'GET_PLUGINS',
+  /** Enable or disable one plugin through claude plugin enable|disable, as {name, enabled, workingDir?}. inbound webview→backend */
+  SET_PLUGIN_ENABLED = 'SET_PLUGIN_ENABLED',
+  /** The CLI details text for one plugin plus the always-on token forecast when it parses, as {name, workingDir?}. inbound webview→backend */
+  GET_PLUGIN_DETAILS = 'GET_PLUGIN_DETAILS',
+  /** The configured plugin marketplaces from claude plugin marketplace list --json, as {workingDir?}. inbound webview→backend */
+  GET_PLUGIN_MARKETPLACES = 'GET_PLUGIN_MARKETPLACES',
   /** List the machines this sponsor license is active on. inbound webview→backend */
   GET_SPONSOR_DEVICES = 'GET_SPONSOR_DEVICES',
   /** Sign one machine out of this sponsor license (the key itself stays valid). inbound webview→backend */

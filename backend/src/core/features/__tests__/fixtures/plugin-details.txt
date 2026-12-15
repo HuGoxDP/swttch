@@ -1,0 +1,45 @@
+code-foundations 6.8.2
+  Description: Fork of code-foundations: research → plan → build workflow with gated phases.
+  Source: code-foundations@example-market
+
+Component inventory
+  Skills (24)  aposd-designing-deep-modules, aposd-reviewing-module-design, aposd-simplifying-complexity, aposd-verifying-correctness, build, ca-architecture-boundaries, cc-control-flow-quality, cc-debugging, cc-defensive-programming, cc-pseudocode-programming, cc-quality-practices, cc-refactoring-guidance, cc-routine-and-class-design, clarify, code-clarity-and-docs, code-standards, debug, gof-design-patterns, lean-build, performance-optimization, plan, planning, research, welc-legacy-code
+  Agents (2)  build-agent, post-gate-agent
+  Hooks (0)
+  MCP servers (0)
+  LSP servers (0)
+
+Projected token cost
+  Always-on:   ~3,048 tok   added to every session
+
+Per-component (rounded)
+  component                      always-on  on-invoke
+  aposd-designing-deep-modules        ~130      ~1.6k
+  aposd-reviewing-module-design       ~120      ~2.4k
+  aposd-simplifying-complexity        ~130      ~3.2k
+  aposd-verifying-correctness         ~100      ~1.9k
+  ca-architecture-boundaries          ~130      ~1.5k
+  cc-control-flow-quality             ~140      ~2.3k
+  cc-debugging                         ~90      ~1.7k
+  cc-defensive-programming            ~130      ~2.4k
+  cc-pseudocode-programming           ~120      ~1.4k
+  cc-quality-practices                 ~90      ~1.4k
+  cc-refactoring-guidance             ~150      ~1.7k
+  cc-routine-and-class-design         ~110      ~2.4k
+  clarify                             ~120      ~3.5k
+  code-clarity-and-docs               ~130      ~2.6k
+  code-standards                      ~110      ~1.8k
+  gof-design-patterns                 ~160      ~1.4k
+  lean-build                          ~310      ~3.1k
+  performance-optimization            ~130      ~2.4k
+  planning                             ~70      ~9.3k
+  welc-legacy-code                    ~100      ~2.2k
+  build-agent                          ~60      ~5.9k
+  post-gate-agent                      ~80      ~5.6k
+  build                               ~100      ~8.2k
+  debug                               ~100       ~420
+  plan                                 ~80      ~4.4k
+  research                             ~50        ~3k
+
+  On-invoke cost is paid each time a skill or agent fires.
+  Token counts are estimates and may differ from actual usage.
