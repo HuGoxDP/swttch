@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
     data: null as GetHooksResponse | null,
     isLoading: false,
     error: null as string | null,
+    isConnected: true,
+    refresh: vi.fn(),
     saveHooks: vi.fn(),
     setDisableAllHooks: vi.fn(),
   },
@@ -45,6 +47,8 @@ beforeEach(() => {
   h.hooks.data = null;
   h.hooks.isLoading = false;
   h.hooks.error = null;
+  h.hooks.isConnected = true;
+  h.hooks.refresh.mockReset();
   h.hooks.saveHooks.mockReset().mockResolvedValue(undefined);
   h.hooks.setDisableAllHooks.mockReset().mockResolvedValue(undefined);
   h.workingDirectory = '/proj';
@@ -110,7 +114,32 @@ describe('HooksSettings list', () => {
     h.hooks.isLoading = false;
     h.hooks.error = 'backend down';
     render(<HooksSettings />);
-    expect(screen.getByRole('alert').textContent).toBe('backend down');
+    expect(screen.getByRole('alert').textContent).toContain('Could not load hooks: backend down');
+  });
+
+  it('DW_2_8 a failed hooks query disables Add and offers a retry that re-reads', async () => {
+    h.hooks.error = 'backend down';
+    load([hookEntry()]);
+    render(<HooksSettings />);
+    expect((screen.getByRole('button', { name: 'Add hook' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
+    expect(h.hooks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('DW_2_8 with the bridge disconnected the tab says so instead of loading forever', () => {
+    h.hooks.isConnected = false;
+    render(<HooksSettings />);
+    expect(screen.getByText('Not connected. Reconnect to load this tab.')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Add hook' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a disconnected bridge keeps showing the hooks already read', () => {
+    h.hooks.isConnected = false;
+    load([hookEntry({ command: 'kept.sh' })]);
+    render(<HooksSettings />);
+    expect(screen.getByText('kept.sh')).toBeTruthy();
+    expect(screen.queryByText(/Not connected/)).toBeNull();
   });
 
   it('DW_2_4 reports an unreadable settings file in the tab', () => {
@@ -297,6 +326,44 @@ describe('HooksSettings edit and delete', () => {
     await waitFor(() => expect(h.hooks.saveHooks).toHaveBeenCalledWith('user', { SessionStart: [{ hooks: [b.raw] }] }));
   });
 
+  it('DW_2_4 an edit still applies after a refetch replaced the entry objects', async () => {
+    const e = hookEntry({ command: 'old' });
+    load([e]);
+    const { rerender } = render(<HooksSettings />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    load([structuredClone(e)]);
+    rerender(<HooksSettings />);
+    const form = screen.getByRole('form', { name: 'Edit hook' });
+    await userEvent.clear(within(form).getByLabelText('Command'));
+    await userEvent.type(within(form).getByLabelText('Command'), 'new');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(h.hooks.saveHooks).toHaveBeenCalledWith('user', { SessionStart: [{ hooks: [{ type: 'command', command: 'new' }] }] });
+  });
+
+  it('DW_2_4 an edit of a hook that is gone shows an error and sends nothing', async () => {
+    const e = hookEntry({ command: 'old' });
+    load([e]);
+    const { rerender } = render(<HooksSettings />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    load([hookEntry({ command: 'different', raw: { type: 'command', command: 'different' } })]);
+    rerender(<HooksSettings />);
+    await userEvent.click(within(screen.getByRole('form', { name: 'Edit hook' })).getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('This hook changed on disk. Reload the list and try again.');
+    expect(h.hooks.saveHooks).not.toHaveBeenCalled();
+  });
+
+  it('DW_2_4 a delete of a hook that is gone shows an error and sends nothing', async () => {
+    load([hookEntry({ command: 'old' })]);
+    const { rerender } = render(<HooksSettings />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = (await screen.findByText(/Delete this hook from/)).closest('[role="dialog"]') as HTMLElement;
+    load([]);
+    rerender(<HooksSettings />);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith('Could not save hooks: This hook changed on disk. Reload the list and try again.'));
+    expect(h.hooks.saveHooks).not.toHaveBeenCalled();
+  });
+
   it('declining the delete changes nothing', async () => {
     load([hookEntry()]);
     render(<HooksSettings />);
@@ -318,27 +385,82 @@ describe('HooksSettings edit and delete', () => {
 });
 
 describe('disableAllHooks switch', () => {
-  it('shows the current value and saves on change', async () => {
+  const toggle = () => screen.getByRole('switch', { name: 'Disable all hooks' });
+
+  it('shows the current value and saves on change, to the user scope when nothing sets it', async () => {
     load([]);
     render(<HooksSettings />);
-    const toggle = screen.getByRole('switch', { name: 'Disable all hooks' });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(toggle);
-    expect(h.hooks.setDisableAllHooks).toHaveBeenCalledWith(true);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByTestId('disable-all-source')).toBeNull();
+    await userEvent.click(toggle());
+    expect(h.hooks.setDisableAllHooks).toHaveBeenCalledWith(true, 'user');
   });
 
   it('reflects an effective true value', () => {
     load([], { disableAllHooks: true });
     render(<HooksSettings />);
-    expect(screen.getByRole('switch', { name: 'Disable all hooks' }).getAttribute('aria-checked')).toBe('true');
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
   });
 
   it('reports a refused save', async () => {
     h.hooks.setDisableAllHooks.mockRejectedValue(new Error('nope'));
     load([]);
     render(<HooksSettings />);
-    await userEvent.click(screen.getByRole('switch', { name: 'Disable all hooks' }));
+    await userEvent.click(toggle());
     await waitFor(() => expect(h.toastError).toHaveBeenCalledWith('Could not save hooks: nope'));
+    expect(toggle().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('DW_2_5 names the winning source and writes to it by default', async () => {
+    load([], { disableAllHooks: true, disableAllHooksSource: 'project' });
+    render(<HooksSettings />);
+    expect(screen.getByTestId('disable-all-source').textContent).toBe('Set by Project settings');
+    expect(screen.getByRole('button', { name: 'Save to' }).textContent).toContain('Project');
+    await userEvent.click(toggle());
+    expect(h.hooks.setDisableAllHooks).toHaveBeenCalledWith(false, 'project');
+  });
+
+  it('DW_2_5 writes to the scope the user picks', async () => {
+    load([], { disableAllHooks: true, disableAllHooksSource: 'project' });
+    render(<HooksSettings />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save to' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Local' }));
+    await userEvent.click(toggle());
+    expect(h.hooks.setDisableAllHooks).toHaveBeenCalledWith(false, 'local');
+  });
+
+  it('DW_2_5 with no project open only the user scope is offered, even if a project layer wins', async () => {
+    h.workingDirectory = null;
+    load([], { disableAllHooks: true, disableAllHooksSource: 'project' });
+    render(<HooksSettings />);
+    expect(screen.getByRole('button', { name: 'Save to' }).textContent).toContain('User');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to' }));
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByRole('option').textContent).toContain('User');
+  });
+
+  it('DW_2_5 managed settings make the switch read-only with no scope picker', async () => {
+    load([], { disableAllHooks: true, disableAllHooksSource: 'managed' });
+    render(<HooksSettings />);
+    expect(toggle().hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save to' })).toBeNull();
+    expect(screen.getByTestId('disable-all-source').textContent).toBe('Set by managed settings. It cannot be changed here.');
+    await userEvent.click(toggle());
+    expect(h.hooks.setDisableAllHooks).not.toHaveBeenCalled();
+  });
+
+  it('DW_2_5 the switch and picker are disabled while saving, so saves cannot overlap', async () => {
+    let finish!: () => void;
+    h.hooks.setDisableAllHooks.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    load([]);
+    render(<HooksSettings />);
+    await userEvent.click(toggle());
+    expect(toggle().hasAttribute('disabled')).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save to' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(toggle());
+    expect(h.hooks.setDisableAllHooks).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(toggle().hasAttribute('disabled')).toBe(false));
   });
 });
 
@@ -352,6 +474,7 @@ describe('hooks strings', () => {
     const en = resources.en.settings as { nav: Record<string, string>; customize: { hooks: Record<string, unknown> } };
     const keys = flat(en.customize.hooks);
     expect(keys.length).toBeGreaterThan(30);
+    for (const k of ['notFound', 'loadFailed', 'disableAll.scope', 'disableAll.source', 'disableAll.managed']) expect(keys, k).toContain(k);
     const locales = Object.entries(resources);
     expect(locales).toHaveLength(12);
     for (const [locale, bundle] of locales) {

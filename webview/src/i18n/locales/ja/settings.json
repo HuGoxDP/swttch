@@ -923,7 +923,8 @@
       "on": "テストモードはオンです",
       "off": "テストモードはオフです",
       "revoke": "取り消す",
-      "grant": "付与する"
+      "grant": "付与する",
+      "failed": "テストモードを変更できませんでした: {{error}}"
     },
     "deactivated": {
       "title": "このデバイスではスポンサー機能がオフになっています",
@@ -1006,6 +1007,8 @@
     "retry": "再試行",
     "refresh": "更新",
     "loading": "読み込み中…",
+    "notConnected": "接続されていません。再接続するとこのタブを読み込めます。",
+    "saveFailed": "保存できませんでした: {{error}}",
     "skills": {
       "empty": "読み込まれたスキルはありません"
     },
@@ -1026,6 +1029,8 @@
       "edit": "編集",
       "openFailed": "{{path}} を開けませんでした",
       "saveFailed": "フックを保存できませんでした: {{error}}",
+      "notFound": "このフックはディスク上で変更されました。一覧を再読み込みしてもう一度お試しください。",
+      "loadFailed": "フックを読み込めませんでした: {{error}}",
       "unreadable": "{{file}} を読み取れません（{{reason}}）。ここに表示するだけで変更しません。",
       "source": {
         "user": "ユーザー",
@@ -1036,7 +1041,10 @@
       },
       "disableAll": {
         "label": "すべてのフックを無効にする",
-        "description": "フックを削除せずにすべてオフにします。ユーザー設定に保存されます。"
+        "description": "フックを削除せずにすべてオフにします。",
+        "scope": "保存先",
+        "source": "{{source}}設定で指定されています",
+        "managed": "管理対象設定で指定されているため、ここでは変更できません。"
       },
       "delete": {
         "title": "フックを削除",
@@ -1074,6 +1082,7 @@
       "details": "詳細",
       "hideDetails": "詳細を隠す",
       "detailsFailed": "詳細を読み込めませんでした: {{error}}",
+      "availableFailed": "利用可能なプラグインを読み込めませんでした: {{error}}",
       "tokens": "各セッションに約 {{tokens}} トークンを追加します",
       "showAvailable": "利用可能なプラグインを表示",
       "availableTitle": "利用可能なプラグイン",

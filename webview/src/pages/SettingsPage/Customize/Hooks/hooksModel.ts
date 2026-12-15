@@ -105,15 +105,34 @@ export function hooksAfterAdd(entries: HookEntry[], draft: HookDraft): Record<st
   return buildHooksObject([...entries, entryOf(draft, '')], draft.scope);
 }
 
-/** The scope's `hooks` object after replacing `target` with the draft, in the same position. */
-export function hooksAfterEdit(entries: HookEntry[], target: HookEntry, draft: HookDraft): Record<string, unknown[]> {
-  const next = entryOf({ ...draft, scope: target.source as HookScope }, target.file, target);
-  return buildHooksObject(entries.map((e) => (e === target ? next : e)), target.source as HookScope);
+/**
+ * What identifies a hook across refetches: where it lives, which group it sits in and what it says.
+ * Each refetch builds fresh objects, so identity (`===`) cannot be used to find one again.
+ */
+export const hookKey = (e: HookEntry): string => `${e.file}\n${e.event}\n${JSON.stringify(e.group)}\n${JSON.stringify(e.raw)}`;
+
+/** `entries` without the first hook with `target`'s key (an exact duplicate stays), `next` in its place when given; null when none matches. */
+function withoutFirstMatch(entries: HookEntry[], target: HookEntry, next?: HookEntry): HookEntry[] | null {
+  const key = hookKey(target);
+  const at = entries.findIndex((e) => hookKey(e) === key);
+  if (at === -1) return null;
+  const out = [...entries];
+  if (next) out[at] = next;
+  else out.splice(at, 1);
+  return out;
 }
 
-/** The scope's `hooks` object without `target`. */
-export function hooksAfterDelete(entries: HookEntry[], target: HookEntry): Record<string, unknown[]> {
-  return buildHooksObject(entries.filter((e) => e !== target), target.source as HookScope);
+/** The scope's `hooks` object after replacing `target` with the draft, in the same position; null when `target` is no longer in `entries`. */
+export function hooksAfterEdit(entries: HookEntry[], target: HookEntry, draft: HookDraft): Record<string, unknown[]> | null {
+  const next = entryOf({ ...draft, scope: target.source as HookScope }, target.file, target);
+  const after = withoutFirstMatch(entries, target, next);
+  return after && buildHooksObject(after, target.source as HookScope);
+}
+
+/** The scope's `hooks` object without `target`; null when `target` is no longer in `entries`. */
+export function hooksAfterDelete(entries: HookEntry[], target: HookEntry): Record<string, unknown[]> | null {
+  const after = withoutFirstMatch(entries, target);
+  return after && buildHooksObject(after, target.source as HookScope);
 }
 
 /** The form's starting values for an existing hook. */

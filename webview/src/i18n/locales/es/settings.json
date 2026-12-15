@@ -927,7 +927,8 @@
       "on": "El modo de prueba está activado",
       "off": "El modo de prueba está desactivado",
       "revoke": "Revocar",
-      "grant": "Conceder"
+      "grant": "Conceder",
+      "failed": "No se pudo cambiar el modo de prueba: {{error}}"
     },
     "deactivated": {
       "title": "El patrocinio está desactivado en este dispositivo",
@@ -1010,6 +1011,8 @@
     "retry": "Reintentar",
     "refresh": "Actualizar",
     "loading": "Cargando…",
+    "notConnected": "Sin conexión. Vuelve a conectar para cargar esta pestaña.",
+    "saveFailed": "No se pudo guardar: {{error}}",
     "skills": {
       "empty": "No hay skills cargados"
     },
@@ -1030,6 +1033,8 @@
       "edit": "Editar",
       "openFailed": "No se pudo abrir {{path}}",
       "saveFailed": "No se pudieron guardar los hooks: {{error}}",
+      "notFound": "Este hook cambió en el disco. Recarga la lista e inténtalo de nuevo.",
+      "loadFailed": "No se pudieron cargar los hooks: {{error}}",
       "unreadable": "No se puede leer {{file}} ({{reason}}). Se muestra aquí y no se modifica.",
       "source": {
         "user": "Usuario",
@@ -1040,7 +1045,10 @@
       },
       "disableAll": {
         "label": "Desactivar todos los hooks",
-        "description": "Apaga todos los hooks sin borrar ninguno. Se guarda en tu configuración de usuario."
+        "description": "Apaga todos los hooks sin borrar ninguno.",
+        "scope": "Guardar en",
+        "source": "Definido por la configuración: {{source}}",
+        "managed": "Definido por la configuración administrada. No se puede cambiar aquí."
       },
       "delete": {
         "title": "Eliminar hook",
@@ -1078,6 +1086,7 @@
       "details": "Detalles",
       "hideDetails": "Ocultar detalles",
       "detailsFailed": "No se pudieron cargar los detalles: {{error}}",
+      "availableFailed": "No se pudieron cargar los plugins disponibles: {{error}}",
       "tokens": "Añade unos {{tokens}} tokens a cada sesión",
       "showAvailable": "Mostrar plugins disponibles",
       "availableTitle": "Plugins disponibles",

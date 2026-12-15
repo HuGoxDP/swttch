@@ -14,12 +14,29 @@ vi.mock('@/hooks/queries/useContextReport', () => ({
   useContextReport: () => ({ usage: null, raw: null, error: null, loading: false, refresh: vi.fn() }),
 }));
 vi.mock('@/hooks/queries/usePlugins', () => ({
-  usePlugins: () => ({ plugins: [], isLoading: false, error: null, refresh: vi.fn(), setEnabled: vi.fn() }),
+  usePlugins: () => ({
+    plugins: [],
+    isLoading: false,
+    error: null,
+    isConnected: true,
+    scopeSupported: true,
+    refresh: vi.fn(),
+    available: { data: null, isLoading: false, error: null, refresh: vi.fn() },
+    setEnabled: vi.fn(),
+  }),
   usePluginDetails: () => ({ data: null, isLoading: false, error: null }),
   usePluginMarketplaces: () => ({ marketplaces: [], isLoading: false, error: null }),
 }));
 vi.mock('@/hooks/queries/useHooks', () => ({
-  useHooks: () => ({ data: { entries: [], disableAllHooks: false, unreadable: [] }, isLoading: false, error: null, saveHooks: vi.fn(), setDisableAllHooks: vi.fn() }),
+  useHooks: () => ({
+    data: { entries: [], disableAllHooks: false, disableAllHooksSource: null, unreadable: [] },
+    isLoading: false,
+    error: null,
+    isConnected: true,
+    refresh: vi.fn(),
+    saveHooks: vi.fn(),
+    setDisableAllHooks: vi.fn(),
+  }),
 }));
 vi.mock('@/contexts/CliConfigContext', () => ({ useCliConfig: () => ({ controlResponse: null, isLoading: true, refresh: vi.fn() }) }));
 vi.mock('@/contexts/ClaudeSettingsContext', () => {

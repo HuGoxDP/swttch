@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Select, type SelectOption } from '@/components/Select';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { SettingBadge, SettingBadgeVariant } from '@/components';
@@ -44,6 +44,61 @@ function RowError({ message }: { message: string | null }): ReactNode {
   ) : null;
 }
 
+/**
+ * The draft of a text field that saves on Enter or blur. A refetch never overwrites what the user is typing,
+ * a field the user did not edit saves nothing, and Enter followed by blur saves once. `submit` resolves to
+ * whether the value was accepted; a refused one puts the stored value back.
+ */
+function useDraftField(stored: string, submit: (value: string) => Promise<boolean>, onEdit: () => void) {
+  const [draft, setDraft] = useState(stored);
+  const focused = useRef(false);
+  const dirty = useRef(false);
+  const sent = useRef<string | null>(null);
+  /** The stored value changed while the field was focused, so the draft may be behind it. */
+  const missed = useRef(false);
+  useEffect(() => {
+    if (focused.current) missed.current = true;
+    else setDraft(stored);
+  }, [stored]);
+
+  const commit = async () => {
+    const value = draft.trim();
+    if (!dirty.current) {
+      if (missed.current) setDraft(stored);
+      missed.current = false;
+      return;
+    }
+    if (value === stored || value === sent.current) {
+      if (value === stored) dirty.current = false;
+      return;
+    }
+    sent.current = value;
+    const accepted = await submit(value);
+    sent.current = null;
+    dirty.current = false;
+    if (!accepted) setDraft(stored);
+  };
+
+  return {
+    value: draft,
+    onChange: (e: { target: { value: string } }) => {
+      dirty.current = true;
+      setDraft(e.target.value);
+      onEdit();
+    },
+    onFocus: () => {
+      focused.current = true;
+    },
+    onBlur: () => {
+      focused.current = false;
+      void commit();
+    },
+    onKeyDown: (e: { key: string }) => {
+      if (e.key === 'Enter') void commit();
+    },
+  };
+}
+
 /** `autoCompactWindow`: tokens before Claude Code compacts. Blank clears the key. */
 export function AutoCompactWindowRow() {
   const { t } = useTranslation('settings');
@@ -52,18 +107,18 @@ export function AutoCompactWindowRow() {
   const chrome = useRowChrome('autoCompactWindow', 'autocompactwindow');
   const raw = displaySettings.autoCompactWindow;
   const stored = typeof raw === 'number' ? String(raw) : '';
-  const [draft, setDraft] = useState(stored);
-  useEffect(() => setDraft(stored), [stored]);
-
-  const commit = () => {
-    if (draft.trim() === stored) return;
-    const parsed = parseAutoCompactWindow(draft);
-    if (!parsed.ok) {
-      setError(t('customize.tokenBudget.autoCompactWindow.invalid', { min: MIN_AUTO_COMPACT_WINDOW }));
-      return;
-    }
-    void save('autoCompactWindow', parsed.value);
-  };
+  const field = useDraftField(
+    stored,
+    async (value) => {
+      const parsed = parseAutoCompactWindow(value);
+      if (!parsed.ok) {
+        setError(t('customize.tokenBudget.autoCompactWindow.invalid', { min: MIN_AUTO_COMPACT_WINDOW }));
+        return false;
+      }
+      return save('autoCompactWindow', parsed.value);
+    },
+    () => setError(null),
+  );
 
   return (
     <SettingRow
@@ -74,10 +129,7 @@ export function AutoCompactWindowRow() {
       <input
         type="text"
         inputMode="numeric"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        {...field}
         placeholder={t('customize.tokenBudget.autoCompactWindow.placeholder')}
         aria-label={t('customize.tokenBudget.autoCompactWindow.label')}
         className={INPUT_CLASS}
@@ -114,18 +166,11 @@ export function SubagentModelRow() {
   const { t } = useTranslation('settings');
   const { scopeSettings } = useClaudeSettings();
   const { displaySettings } = useClaudeDisplaySettings();
-  const { save, error } = useScopedSave();
+  const { save, error, setError } = useScopedSave();
   const chrome = useRowChrome('env', 'env');
   const shown = (displaySettings.env as Record<string, unknown> | undefined)?.[SUBAGENT_MODEL];
   const stored = typeof shown === 'string' ? shown : '';
-  const [draft, setDraft] = useState(stored);
-  useEffect(() => setDraft(stored), [stored]);
-
-  const commit = () => {
-    const value = draft.trim();
-    if (value === stored) return;
-    void save('env', withEnvKey(scopeSettings.env, SUBAGENT_MODEL, value));
-  };
+  const field = useDraftField(stored, (value) => save('env', withEnvKey(scopeSettings.env, SUBAGENT_MODEL, value)), () => setError(null));
 
   return (
     <SettingRow
@@ -135,10 +180,7 @@ export function SubagentModelRow() {
     >
       <input
         type="text"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
+        {...field}
         placeholder={t('customize.tokenBudget.subagentModel.placeholder')}
         aria-label={t('customize.tokenBudget.subagentModel.label')}
         className={INPUT_CLASS}

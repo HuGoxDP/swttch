@@ -927,7 +927,8 @@
       "on": "Test mode is on",
       "off": "Test mode is off",
       "revoke": "Revoke",
-      "grant": "Grant"
+      "grant": "Grant",
+      "failed": "Could not change test mode: {{error}}"
     },
     "deactivated": {
       "title": "Sponsorship is switched off on this device",
@@ -1010,6 +1011,8 @@
     "retry": "Retry",
     "refresh": "Refresh",
     "loading": "Loading…",
+    "notConnected": "Not connected. Reconnect to load this tab.",
+    "saveFailed": "Could not save: {{error}}",
     "skills": {
       "empty": "No skills loaded"
     },
@@ -1030,6 +1033,8 @@
       "edit": "Edit",
       "openFailed": "Could not open {{path}}",
       "saveFailed": "Could not save hooks: {{error}}",
+      "notFound": "This hook changed on disk. Reload the list and try again.",
+      "loadFailed": "Could not load hooks: {{error}}",
       "unreadable": "{{file}} cannot be read ({{reason}}). It is shown here and left untouched.",
       "source": {
         "user": "User",
@@ -1040,7 +1045,10 @@
       },
       "disableAll": {
         "label": "Disable all hooks",
-        "description": "Turn off every hook without deleting any. Saved to your user settings."
+        "description": "Turn off every hook without deleting any.",
+        "scope": "Save to",
+        "source": "Set by {{source}} settings",
+        "managed": "Set by managed settings. It cannot be changed here."
       },
       "delete": {
         "title": "Delete hook",
@@ -1078,6 +1086,7 @@
       "details": "Details",
       "hideDetails": "Hide details",
       "detailsFailed": "Could not load details: {{error}}",
+      "availableFailed": "Could not load available plugins: {{error}}",
       "tokens": "Adds about {{tokens}} tokens to every session",
       "showAvailable": "Show available plugins",
       "availableTitle": "Available plugins",

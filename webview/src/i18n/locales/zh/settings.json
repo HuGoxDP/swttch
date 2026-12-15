@@ -923,7 +923,8 @@
       "on": "测试模式已开启",
       "off": "测试模式已关闭",
       "revoke": "撤销",
-      "grant": "授予"
+      "grant": "授予",
+      "failed": "无法更改测试模式：{{error}}"
     },
     "deactivated": {
       "title": "本设备已关闭赞助功能",
@@ -1006,6 +1007,8 @@
     "retry": "重试",
     "refresh": "刷新",
     "loading": "加载中…",
+    "notConnected": "未连接。重新连接后即可加载此标签页。",
+    "saveFailed": "无法保存：{{error}}",
     "skills": {
       "empty": "未加载任何技能"
     },
@@ -1026,6 +1029,8 @@
       "edit": "编辑",
       "openFailed": "无法打开 {{path}}",
       "saveFailed": "无法保存钩子：{{error}}",
+      "notFound": "此钩子已在磁盘上更改。请刷新列表后重试。",
+      "loadFailed": "无法加载钩子：{{error}}",
       "unreadable": "无法读取 {{file}}（{{reason}}）。此处仅显示，不会修改。",
       "source": {
         "user": "用户",
@@ -1036,7 +1041,10 @@
       },
       "disableAll": {
         "label": "禁用所有钩子",
-        "description": "关闭所有钩子但不删除。保存到用户设置。"
+        "description": "关闭所有钩子但不删除。",
+        "scope": "保存到",
+        "source": "由{{source}}设置指定",
+        "managed": "由托管设置指定，无法在此更改。"
       },
       "delete": {
         "title": "删除钩子",
@@ -1074,6 +1082,7 @@
       "details": "详情",
       "hideDetails": "隐藏详情",
       "detailsFailed": "无法加载详情：{{error}}",
+      "availableFailed": "无法加载可用插件：{{error}}",
       "tokens": "每个会话约增加 {{tokens}} 个令牌",
       "showAvailable": "显示可用插件",
       "availableTitle": "可用插件",

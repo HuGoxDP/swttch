@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Select, type SelectOption } from '@/components/Select';
 import { SettingBadge, SettingBadgeVariant } from '@/components';
-import { useClaudeSettings } from '@/contexts/ClaudeSettingsContext';
-import { useWorkingDir } from '@/contexts/WorkingDirContext';
 import { useTranslation } from '@/i18n';
 import { useClaudeDisplaySettings, useIsOverriddenByProject } from '@/utils/settingsScope';
 import { SettingRow } from '../../common';
+import { useScopedSave } from '../TokenBudget/useScopedSave';
 import { DEFAULT_OUTPUT_STYLE, isMissingStyle, savedOutputStyle, type OutputStylesInfo } from './outputStylesModel';
 
 /**
@@ -14,11 +12,9 @@ import { DEFAULT_OUTPUT_STYLE, isMissingStyle, savedOutputStyle, type OutputStyl
  */
 export function OutputStyleRow({ styles }: { styles: OutputStylesInfo }) {
   const { t } = useTranslation('settings');
-  const { workingDirectory } = useWorkingDir();
-  const { scope, updateSetting } = useClaudeSettings();
   const isOverridden = useIsOverriddenByProject();
   const { displaySettings, isInherited, resetFor } = useClaudeDisplaySettings();
-  const [error, setError] = useState<string | null>(null);
+  const { save, error } = useScopedSave();
 
   const saved = savedOutputStyle(displaySettings.outputStyle);
   const value = saved ?? styles.active ?? DEFAULT_OUTPUT_STYLE;
@@ -27,14 +23,7 @@ export function OutputStyleRow({ styles }: { styles: OutputStylesInfo }) {
     options.push({ value: saved, label: t('customize.outputStyles.missing', { name: saved }) });
   }
 
-  const choose = (style: string) => {
-    if (scope === 'project' && !workingDirectory) {
-      setError(t('customize.outputStyles.noProject'));
-      return;
-    }
-    setError(null);
-    void updateSetting('outputStyle', style);
-  };
+  const choose = (style: string) => void save('outputStyle', style);
 
   return (
     <SettingRow

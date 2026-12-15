@@ -923,7 +923,8 @@
       "on": "테스트 모드가 켜져 있습니다",
       "off": "테스트 모드가 꺼져 있습니다",
       "revoke": "해제",
-      "grant": "부여"
+      "grant": "부여",
+      "failed": "테스트 모드를 변경할 수 없습니다: {{error}}"
     },
     "deactivated": {
       "title": "이 기기에서 후원자 기능이 꺼져 있습니다",
@@ -1006,6 +1007,8 @@
     "retry": "다시 시도",
     "refresh": "새로고침",
     "loading": "불러오는 중…",
+    "notConnected": "연결되어 있지 않습니다. 다시 연결하면 이 탭을 불러옵니다.",
+    "saveFailed": "저장할 수 없습니다: {{error}}",
     "skills": {
       "empty": "불러온 스킬 없음"
     },
@@ -1026,6 +1029,8 @@
       "edit": "편집",
       "openFailed": "{{path}}을(를) 열 수 없습니다",
       "saveFailed": "훅을 저장할 수 없습니다: {{error}}",
+      "notFound": "이 훅이 디스크에서 변경되었습니다. 목록을 새로고침한 뒤 다시 시도하세요.",
+      "loadFailed": "훅을 불러올 수 없습니다: {{error}}",
       "unreadable": "{{file}} 파일을 읽을 수 없습니다 ({{reason}}). 여기에 표시만 하고 그대로 둡니다.",
       "source": {
         "user": "사용자",
@@ -1036,7 +1041,10 @@
       },
       "disableAll": {
         "label": "모든 훅 끄기",
-        "description": "훅을 삭제하지 않고 모두 끕니다. 사용자 설정에 저장됩니다."
+        "description": "훅을 삭제하지 않고 모두 끕니다.",
+        "scope": "저장 위치",
+        "source": "{{source}} 설정에서 지정됨",
+        "managed": "관리형 설정에서 지정되어 여기서는 변경할 수 없습니다."
       },
       "delete": {
         "title": "훅 삭제",
@@ -1074,6 +1082,7 @@
       "details": "세부 정보",
       "hideDetails": "세부 정보 숨기기",
       "detailsFailed": "세부 정보를 불러올 수 없습니다: {{error}}",
+      "availableFailed": "사용 가능한 플러그인을 불러올 수 없습니다: {{error}}",
       "tokens": "모든 세션에 약 {{tokens}} 토큰을 추가합니다",
       "showAvailable": "사용 가능한 플러그인 표시",
       "availableTitle": "사용 가능한 플러그인",

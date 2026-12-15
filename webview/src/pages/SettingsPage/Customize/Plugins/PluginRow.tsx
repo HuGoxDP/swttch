@@ -1,4 +1,3 @@
-import toast from 'react-hot-toast';
 import { SettingRow } from '../../common';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { useTranslation } from '@/i18n';
@@ -6,14 +5,18 @@ import type { InstalledPlugin } from './pluginsModel';
 
 interface PluginRowProps {
   plugin: InstalledPlugin;
-  /** Saves on change; rejects with the CLI's reason when it refuses. */
-  onToggle: (plugin: InstalledPlugin, enabled: boolean) => Promise<void>;
+  /** What the switch shows: the saved state, or the requested one while a save is pending. */
+  enabled: boolean;
+  /** A save is in flight; the switch is off limits until it settles. */
+  pending: boolean;
+  /** Saves on change. The parent owns the failure toast and the revert. */
+  onToggle: (plugin: InstalledPlugin, enabled: boolean) => void;
   detailsOpen: boolean;
   onToggleDetails: (plugin: InstalledPlugin) => void;
 }
 
 /** One installed plugin: an enable switch (applied by the CLI at once) and a details button. */
-export function PluginRow({ plugin, onToggle, detailsOpen, onToggleDetails }: PluginRowProps) {
+export function PluginRow({ plugin, enabled, pending, onToggle, detailsOpen, onToggleDetails }: PluginRowProps) {
   const { t } = useTranslation('settings');
   const facts = [plugin.marketplace, plugin.version && t('customize.plugins.version', { version: plugin.version }), plugin.scope]
     .filter(Boolean)
@@ -33,12 +36,9 @@ export function PluginRow({ plugin, onToggle, detailsOpen, onToggleDetails }: Pl
           {detailsOpen ? t('customize.plugins.hideDetails') : t('customize.plugins.details')}
         </button>
         <ToggleSwitch
-          checked={plugin.enabled}
-          onChange={(enabled) =>
-            void onToggle(plugin, enabled).catch((err: Error) =>
-              toast.error(t('customize.plugins.toggleFailed', { name: plugin.name, error: err.message })),
-            )
-          }
+          checked={enabled}
+          disabled={pending}
+          onChange={(next) => onToggle(plugin, next)}
           ariaLabel={t('customize.plugins.toggleLabel', { name: plugin.name })}
         />
       </div>

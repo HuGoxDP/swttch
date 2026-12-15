@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterAvailable, readMarketplaces, readPlugins, splitPluginId } from '../pluginsModel';
+import { collapseById, filterAvailable, pluginRowKey, readMarketplaces, readPlugins, splitPluginId, toggleScope } from '../pluginsModel';
 
 // Entries copied (paths shortened) from `claude plugin list --available --json` and `marketplace list --json` of the real CLI.
 const REAL_INSTALLED = [
@@ -98,4 +98,30 @@ describe('readMarketplaces', () => {
 
   it.each([[null], [{}], ['x']])('reads %j as none', (raw) => expect(readMarketplaces(raw)).toEqual([]));
   it('skips entries without a name', () => expect(readMarketplaces([{ source: 'x' }, 4])).toEqual([]));
+});
+
+describe('scoped rows', () => {
+  const plugin = (id: string, scope: string | null) => readPlugins([{ id, scope, enabled: true }]).installed[0];
+
+  it('DW_2_3 the same id in two scopes gets two row keys; no scope still has a key', () => {
+    const keys = [plugin('a@m', 'user'), plugin('a@m', 'project'), plugin('a@m', null), plugin('b@m', 'user')].map(pluginRowKey);
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it('DW_2_3 collapseById keeps the first listing of each id, in order', () => {
+    const rows = [plugin('a@m', 'user'), plugin('b@m', 'user'), plugin('a@m', 'project')];
+    expect(collapseById(rows).map(pluginRowKey)).toEqual(['user:a@m', 'user:b@m']);
+    expect(collapseById([])).toEqual([]);
+  });
+
+  it.each([
+    ['user', true, 'user'],
+    ['project', true, 'project'],
+    ['local', true, 'local'],
+    ['project', false, undefined],
+    ['managed', true, undefined],
+    [null, true, undefined],
+  ])('DW_2_3 toggleScope(%s, supported=%s) is %s', (scope, supported, expected) => {
+    expect(toggleScope(plugin('a@m', scope), supported)).toBe(expected);
+  });
 });

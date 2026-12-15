@@ -50,4 +50,19 @@ describe('useSponsorStatus test switch', () => {
     expect(mockSend).toHaveBeenCalledWith(MessageType.SET_TEST_SPONSOR, { on: false });
     await waitFor(() => expect(result.current.testSponsor).toBe(false));
   });
+
+  it.each([
+    [{ status: 'error', error: 'disk full' }, 'disk full'],
+    [undefined, 'Failed to change test mode'],
+    [{}, 'Failed to change test mode'],
+  ])('DW_2_6 setTestSponsor rejects when the ACK is %j, and changes nothing', async (ack, message) => {
+    const { result } = renderHook(() => useSponsorStatus(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const reads = () => mockSend.mock.calls.filter(([t]) => t !== MessageType.SET_TEST_SPONSOR).length;
+    const before = reads();
+    mockSend.mockImplementation(async (type: MessageType) => (type === MessageType.SET_TEST_SPONSOR ? ack : { status: 'ok', isSponsor: false }));
+    await expect(result.current.setTestSponsor(true)).rejects.toThrow(message);
+    expect(reads()).toBe(before);
+    expect(result.current.testSponsor).toBe(false);
+  });
 });

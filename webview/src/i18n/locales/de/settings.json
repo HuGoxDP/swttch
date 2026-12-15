@@ -927,7 +927,8 @@
       "on": "Testmodus ist an",
       "off": "Testmodus ist aus",
       "revoke": "Entziehen",
-      "grant": "Gewähren"
+      "grant": "Gewähren",
+      "failed": "Testmodus konnte nicht geändert werden: {{error}}"
     },
     "deactivated": {
       "title": "Auf diesem Gerät ist die Förderung abgeschaltet",
@@ -1010,6 +1011,8 @@
     "retry": "Erneut versuchen",
     "refresh": "Aktualisieren",
     "loading": "Wird geladen…",
+    "notConnected": "Nicht verbunden. Stelle die Verbindung wieder her, um diesen Tab zu laden.",
+    "saveFailed": "Speichern nicht möglich: {{error}}",
     "skills": {
       "empty": "Keine Skills geladen"
     },
@@ -1030,6 +1033,8 @@
       "edit": "Bearbeiten",
       "openFailed": "{{path}} konnte nicht geöffnet werden",
       "saveFailed": "Hooks konnten nicht gespeichert werden: {{error}}",
+      "notFound": "Dieser Hook wurde auf dem Datenträger geändert. Lade die Liste neu und versuche es erneut.",
+      "loadFailed": "Hooks konnten nicht geladen werden: {{error}}",
       "unreadable": "{{file}} kann nicht gelesen werden ({{reason}}). Sie wird hier angezeigt und nicht verändert.",
       "source": {
         "user": "Benutzer",
@@ -1040,7 +1045,10 @@
       },
       "disableAll": {
         "label": "Alle Hooks deaktivieren",
-        "description": "Schaltet alle Hooks ab, ohne einen zu löschen. Wird in den Benutzereinstellungen gespeichert."
+        "description": "Schaltet alle Hooks ab, ohne einen zu löschen.",
+        "scope": "Speichern in",
+        "source": "Festgelegt in den Einstellungen: {{source}}",
+        "managed": "Von den verwalteten Einstellungen festgelegt. Hier nicht änderbar."
       },
       "delete": {
         "title": "Hook löschen",
@@ -1078,6 +1086,7 @@
       "details": "Details",
       "hideDetails": "Details ausblenden",
       "detailsFailed": "Details konnten nicht geladen werden: {{error}}",
+      "availableFailed": "Verfügbare Plugins konnten nicht geladen werden: {{error}}",
       "tokens": "Fügt jeder Sitzung etwa {{tokens}} Tokens hinzu",
       "showAvailable": "Verfügbare Plugins anzeigen",
       "availableTitle": "Verfügbare Plugins",

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import fixture from '../../__tests__/context.fixture.md?raw';
 import { parseContextUsage } from '@/utils/parseContextUsage';
 import { ModelInfo } from '@/types/ModelInfo';
@@ -104,12 +104,13 @@ describe('TokenBudgetSettings economy rows', () => {
     expect(h.updateSetting).toHaveBeenCalledWith('autoCompactWindow', 150000);
   });
 
-  it.each(['-5', 'abc', '99999'])('DW_5.2 autoCompactWindow rejects %j: nothing is saved and an error shows', (value) => {
+  it.each(['-5', 'abc', '99999'])('DW_5.2 autoCompactWindow rejects %j: nothing is saved and an error shows', async (value) => {
     render(<TokenBudgetSettings />);
     fireEvent.change(input('Auto-compact window'), { target: { value } });
     fireEvent.blur(input('Auto-compact window'));
     expect(h.updateSetting).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('100000');
+    await waitFor(() => expect(input('Auto-compact window').value).toBe(''));
   });
 
   it('autoCompactWindow: blank clears the key', () => {
@@ -190,8 +191,126 @@ describe('TokenBudgetSettings economy rows', () => {
     h.updateSetting.mockRejectedValue(new Error('disk'));
     render(<TokenBudgetSettings />);
     fireEvent.click(screen.getByRole('switch', { name: 'Disable claude.ai connectors' }));
-    await Promise.resolve();
     expect(h.updateSetting).toHaveBeenCalled();
+    await screen.findByRole('alert');
+  });
+
+  it('DW_2_7 a save error that is not "no project" is shown on the row, and the field goes back to the stored value', async () => {
+    h.updateSetting.mockRejectedValue(new Error('disk full'));
+    h.scopeSettings = { autoCompactWindow: 200000 };
+    render(<TokenBudgetSettings />);
+    fireEvent.change(input('Auto-compact window'), { target: { value: '300000' } });
+    fireEvent.blur(input('Auto-compact window'));
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save: disk full');
+    await waitFor(() => expect(input('Auto-compact window').value).toBe('200000'));
+  });
+
+  it('DW_2_7 a toggle whose save fails shows the error', async () => {
+    h.updateSetting.mockRejectedValue('quota');
+    render(<TokenBudgetSettings />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Disable claude.ai connectors' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save: quota');
+  });
+
+  it('DW_2_7 the error is cleared when the scope tab changes', async () => {
+    h.updateSetting.mockRejectedValue(new Error('disk full'));
+    const { rerender } = render(<TokenBudgetSettings />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Always-on thinking' }));
+    await screen.findByRole('alert');
+    h.scope = 'project';
+    rerender(<TokenBudgetSettings />);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('DW_2_7 a "no project" error is also cleared by a scope change', () => {
+    h.scope = 'project';
+    h.workingDirectory = null;
+    const { rerender } = render(<TokenBudgetSettings />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Disable claude.ai connectors' }));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    h.scope = 'global';
+    rerender(<TokenBudgetSettings />);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('DW_2_7 a refetch does not overwrite a field the user is typing in', () => {
+    h.scopeSettings = { autoCompactWindow: 200000 };
+    const { rerender } = render(<TokenBudgetSettings />);
+    fireEvent.focus(input('Auto-compact window'));
+    fireEvent.change(input('Auto-compact window'), { target: { value: '3000' } });
+    h.scopeSettings = { autoCompactWindow: 250000 };
+    rerender(<TokenBudgetSettings />);
+    expect(input('Auto-compact window').value).toBe('3000');
+  });
+
+  it('DW_2_7 a refetch updates a field that is not being edited', () => {
+    h.scopeSettings = { autoCompactWindow: 200000 };
+    const { rerender } = render(<TokenBudgetSettings />);
+    h.scopeSettings = { autoCompactWindow: 250000 };
+    rerender(<TokenBudgetSettings />);
+    expect(input('Auto-compact window').value).toBe('250000');
+  });
+
+  it('a field focused but not edited shows the newer stored value on blur and saves nothing', () => {
+    h.scopeSettings = { env: { CLAUDE_CODE_SUBAGENT_MODEL: 'haiku' } };
+    const { rerender } = render(<TokenBudgetSettings />);
+    fireEvent.focus(input('Subagent model'));
+    h.scopeSettings = { env: { CLAUDE_CODE_SUBAGENT_MODEL: 'sonnet' } };
+    rerender(<TokenBudgetSettings />);
+    expect(input('Subagent model').value).toBe('haiku');
+    fireEvent.blur(input('Subagent model'));
+    expect(input('Subagent model').value).toBe('sonnet');
+    expect(h.updateSetting).not.toHaveBeenCalled();
+  });
+
+  it('DW_2_7 Enter followed by blur on the same value saves once', async () => {
+    render(<TokenBudgetSettings />);
+    fireEvent.focus(input('Subagent model'));
+    fireEvent.change(input('Subagent model'), { target: { value: 'haiku' } });
+    fireEvent.keyDown(input('Subagent model'), { key: 'Enter' });
+    fireEvent.blur(input('Subagent model'));
+    await waitFor(() => expect(h.updateSetting).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(h.updateSetting).toHaveBeenCalledTimes(1);
+  });
+
+  it('Enter followed by blur on an invalid value shows the error once and saves nothing', async () => {
+    render(<TokenBudgetSettings />);
+    fireEvent.change(input('Auto-compact window'), { target: { value: '12' } });
+    fireEvent.keyDown(input('Auto-compact window'), { key: 'Enter' });
+    fireEvent.blur(input('Auto-compact window'));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(h.updateSetting).not.toHaveBeenCalled();
+    await waitFor(() => expect(input('Auto-compact window').value).toBe(''));
+  });
+
+  it('DW_2_7 a rejected value goes back to the stored one; its error stays until the next edit, then clears', async () => {
+    h.scopeSettings = { autoCompactWindow: 200000 };
+    render(<TokenBudgetSettings />);
+    fireEvent.change(input('Auto-compact window'), { target: { value: 'abc' } });
+    fireEvent.blur(input('Auto-compact window'));
+    expect(screen.getByRole('alert').textContent).toContain('100000');
+    await waitFor(() => expect(input('Auto-compact window').value).toBe('200000'));
+    fireEvent.change(input('Auto-compact window'), { target: { value: '300000' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('DW_2_7 a rejected value is not kept as a draft: a second blur sends nothing', async () => {
+    render(<TokenBudgetSettings />);
+    fireEvent.change(input('Auto-compact window'), { target: { value: 'abc' } });
+    fireEvent.blur(input('Auto-compact window'));
+    await waitFor(() => expect(input('Auto-compact window').value).toBe(''));
+    fireEvent.blur(input('Auto-compact window'));
+    expect(h.updateSetting).not.toHaveBeenCalled();
+  });
+
+  it('typing a value and putting the old one back saves nothing', () => {
+    h.scopeSettings = { autoCompactWindow: 200000 };
+    render(<TokenBudgetSettings />);
+    fireEvent.change(input('Auto-compact window'), { target: { value: '300000' } });
+    fireEvent.change(input('Auto-compact window'), { target: { value: '200000' } });
+    fireEvent.blur(input('Auto-compact window'));
+    expect(h.updateSetting).not.toHaveBeenCalled();
   });
 
   it('the Artifacts row links to the General tab instead of duplicating the toggle', () => {

@@ -1,3 +1,5 @@
+import { PLUGIN_SCOPES } from '@/shared';
+
 /** What the Plugins tab shows, read out of the CLI's JSON. The CLI's own fields are kept; anything missing or of the wrong type is skipped, not guessed. */
 
 export interface InstalledPlugin {
@@ -28,6 +30,23 @@ export interface Marketplace {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+/** What tells rows apart: the same plugin id can be installed once per scope. Scopes carry no `:`, so the pair is unambiguous. */
+export const pluginRowKey = (p: InstalledPlugin): string => `${p.scope ?? ''}:${p.id}`;
+
+/**
+ * One row per plugin id, for a CLI that cannot toggle a single scope: the first listing of each id is kept,
+ * because a switch that cannot name a scope would act on all of them alike.
+ */
+export function collapseById(installed: InstalledPlugin[]): InstalledPlugin[] {
+  const seen = new Set<string>();
+  return installed.filter((p) => !seen.has(p.id) && !!seen.add(p.id));
+}
+
+/** The scope to send with a toggle: only the CLI's own settable scopes, and only when the CLI takes `--scope`. */
+export function toggleScope(plugin: InstalledPlugin, scopeSupported: boolean): string | undefined {
+  return scopeSupported && plugin.scope !== null && PLUGIN_SCOPES.includes(plugin.scope) ? plugin.scope : undefined;
+}
 
 /** `name@marketplace` split at the last `@`; a plain name has no marketplace. */
 export function splitPluginId(id: string): { name: string; marketplace: string | null } {

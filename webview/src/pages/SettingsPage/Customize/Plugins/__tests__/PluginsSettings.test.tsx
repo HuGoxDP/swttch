@@ -8,7 +8,10 @@ const h = vi.hoisted(() => ({
     plugins: null as unknown,
     isLoading: false,
     error: null as string | null,
+    isConnected: true,
+    scopeSupported: true,
     refresh: vi.fn(),
+    available: { data: null as unknown, isLoading: false, error: null as string | null, refresh: vi.fn() },
     setEnabled: vi.fn(),
   },
   details: { data: null as { text: string; tokens?: number } | null, isLoading: false, error: null as string | null },
@@ -39,7 +42,10 @@ beforeEach(() => {
   h.plugins.plugins = installed;
   h.plugins.isLoading = false;
   h.plugins.error = null;
+  h.plugins.isConnected = true;
+  h.plugins.scopeSupported = true;
   h.plugins.refresh.mockReset();
+  h.plugins.available = { data: null, isLoading: false, error: null, refresh: vi.fn() };
   h.plugins.setEnabled.mockReset().mockResolvedValue(undefined);
   h.details.data = null;
   h.details.isLoading = false;
@@ -67,7 +73,7 @@ describe('PluginsSettings list', () => {
   it('DW_3_1 flipping a switch sends the CLI id and the new state, with no Save button', async () => {
     render(<PluginsSettings />);
     await userEvent.click(screen.getByRole('switch', { name: /Enable beta plugin/ }));
-    expect(h.plugins.setEnabled).toHaveBeenCalledWith('beta plugin; rm -rf /@mk', true);
+    expect(h.plugins.setEnabled).toHaveBeenCalledWith('beta plugin; rm -rf /@mk', true, 'project');
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
   });
 
@@ -99,6 +105,147 @@ describe('PluginsSettings list', () => {
     expect(alert.textContent).toContain('Could not load plugins: spawn claude ENOENT');
     await userEvent.click(within(alert).getByRole('button', { name: EN.customize.retry }));
     expect(h.plugins.refresh).toHaveBeenCalled();
+  });
+});
+
+describe('PluginsSettings toggles', () => {
+  const sw = (name: string | RegExp) => screen.getByRole('switch', { name });
+
+  it('DW_2_2 while a toggle is pending the switch shows the new state, is disabled, and cannot be double-clicked', async () => {
+    let finish!: () => void;
+    h.plugins.setEnabled.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    render(<PluginsSettings />);
+    await userEvent.click(sw('Enable alpha'));
+    expect(sw('Enable alpha').getAttribute('aria-checked')).toBe('false');
+    expect(sw('Enable alpha').hasAttribute('disabled')).toBe(true);
+    await userEvent.click(sw('Enable alpha'));
+    expect(h.plugins.setEnabled).toHaveBeenCalledTimes(1);
+    // other plugins stay usable
+    expect(sw(/Enable beta plugin/).hasAttribute('disabled')).toBe(false);
+    finish();
+    await waitFor(() => expect(sw('Enable alpha').hasAttribute('disabled')).toBe(false));
+  });
+
+  it('DW_2_2 a failing toggle reverts the switch, shows the error and unlocks it', async () => {
+    h.plugins.setEnabled.mockRejectedValue(new Error('cli exploded'));
+    render(<PluginsSettings />);
+    await userEvent.click(sw('Enable alpha'));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith('Could not change alpha: cli exploded'));
+    expect(sw('Enable alpha').getAttribute('aria-checked')).toBe('true');
+    expect(sw('Enable alpha').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('DW_2_2 a rejection that is not an Error is still reported', async () => {
+    h.plugins.setEnabled.mockRejectedValue('plain text');
+    render(<PluginsSettings />);
+    await userEvent.click(sw('Enable alpha'));
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith('Could not change alpha: plain text'));
+  });
+
+  it('DW_2_3 a plugin in two scopes is two independent rows, each toggling its own scope', async () => {
+    h.plugins.plugins = [
+      { id: 'dup@mk', version: '1', scope: 'user', enabled: true },
+      { id: 'dup@mk', version: '1', scope: 'project', enabled: false },
+    ];
+    let finish!: () => void;
+    h.plugins.setEnabled.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    render(<PluginsSettings />);
+    const [userSwitch, projectSwitch] = screen.getAllByRole('switch', { name: 'Enable dup' });
+    expect([userSwitch, projectSwitch].map((n) => n.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    await userEvent.click(projectSwitch);
+    expect(h.plugins.setEnabled).toHaveBeenCalledWith('dup@mk', true, 'project');
+    const after = screen.getAllByRole('switch', { name: 'Enable dup' });
+    expect(after[1].hasAttribute('disabled')).toBe(true);
+    expect(after[0].hasAttribute('disabled')).toBe(false);
+    expect(after[0].getAttribute('aria-checked')).toBe('true');
+    finish();
+    await waitFor(() => expect(screen.getAllByRole('switch', { name: 'Enable dup' })[1].hasAttribute('disabled')).toBe(false));
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Enable dup' })[0]);
+    expect(h.plugins.setEnabled).toHaveBeenLastCalledWith('dup@mk', false, 'user');
+  });
+
+  it('DW_2_3 each scope row opens its own details', async () => {
+    h.plugins.plugins = [
+      { id: 'dup@mk', scope: 'user', enabled: true },
+      { id: 'dup@mk', scope: 'project', enabled: true },
+    ];
+    h.details.data = { text: 'detail body' };
+    render(<PluginsSettings />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Details' })[1]);
+    expect(screen.getAllByText('detail body')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Details' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Hide details' })).toHaveLength(1);
+  });
+
+  it('DW_2_3 without --scope support a plugin listed twice is one row, and the toggle names no scope', async () => {
+    h.plugins.scopeSupported = false;
+    h.plugins.plugins = [
+      { id: 'dup@mk', scope: 'user', enabled: true },
+      { id: 'dup@mk', scope: 'project', enabled: false },
+      { id: 'solo@mk', scope: 'local', enabled: true },
+    ];
+    render(<PluginsSettings />);
+    expect(screen.getAllByRole('switch', { name: 'Enable dup' })).toHaveLength(1);
+    expect(screen.getByText(/user/)).toBeTruthy();
+    await userEvent.click(sw('Enable dup'));
+    expect(h.plugins.setEnabled).toHaveBeenCalledWith('dup@mk', false, undefined);
+    await userEvent.click(sw('Enable solo'));
+    expect(h.plugins.setEnabled).toHaveBeenLastCalledWith('solo@mk', false, undefined);
+  });
+
+  it.each(['managed', 'enterprise', null])('a plugin scope the CLI cannot be told (%s) is toggled without --scope', async (scope) => {
+    h.plugins.plugins = [{ id: 'x@mk', ...(scope ? { scope } : {}), enabled: true }];
+    render(<PluginsSettings />);
+    await userEvent.click(sw('Enable x'));
+    expect(h.plugins.setEnabled).toHaveBeenCalledWith('x@mk', false, undefined);
+  });
+});
+
+describe('PluginsSettings loading and connection', () => {
+  it('DW_2_1 turning Show available on keeps the installed list and shows loading only in the available section', async () => {
+    render(<PluginsSettings />);
+    h.plugins.available.isLoading = true;
+    await userEvent.click(screen.getByRole('switch', { name: 'Show available plugins' }));
+    expect(screen.getByText('alpha')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Enable alpha' })).toBeTruthy();
+    const section = screen.getByText('Available plugins').closest('section')!;
+    expect(within(section).getByText(EN.customize.loading)).toBeTruthy();
+    expect(screen.getAllByText(EN.customize.loading)).toHaveLength(1);
+    expect(h.usePlugins).toHaveBeenLastCalledWith('/proj', true);
+  });
+
+  it('DW_2_1 turning Show available off again keeps the installed list too', async () => {
+    render(<PluginsSettings />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Show available plugins' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Show available plugins' }));
+    expect(screen.getByText('alpha')).toBeTruthy();
+    expect(screen.queryByText('Available plugins')).toBeNull();
+  });
+
+  it('a failed available read shows an error with a retry in its own section', async () => {
+    h.plugins.available.error = 'timed out';
+    render(<PluginsSettings />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Show available plugins' }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Could not load available plugins: timed out');
+    await userEvent.click(within(alert).getByRole('button', { name: EN.customize.retry }));
+    expect(h.plugins.available.refresh).toHaveBeenCalled();
+    expect(screen.getByText('alpha')).toBeTruthy();
+  });
+
+  it('DW_2_8 with the bridge disconnected the tab says so instead of loading forever', () => {
+    h.plugins.plugins = null;
+    h.plugins.isConnected = false;
+    render(<PluginsSettings />);
+    expect(screen.getByText('Not connected. Reconnect to load this tab.')).toBeTruthy();
+    expect(screen.queryByText(EN.customize.loading)).toBeNull();
+  });
+
+  it('a disconnected bridge keeps showing the plugins already read', () => {
+    h.plugins.isConnected = false;
+    render(<PluginsSettings />);
+    expect(screen.getByText('alpha')).toBeTruthy();
+    expect(screen.queryByText(/Not connected/)).toBeNull();
   });
 });
 
@@ -155,7 +302,7 @@ describe('PluginsSettings available and marketplaces', () => {
   }));
 
   it('asks for available plugins only after the switch, lists them capped, and filters by search', async () => {
-    h.plugins.plugins = { installed, available: [...many, { pluginId: 'alpha@mk', name: 'alpha' }] };
+    h.plugins.available.data = { installed, available: [...many, { pluginId: 'alpha@mk', name: 'alpha' }] };
     render(<PluginsSettings />);
     expect(screen.queryByText('Available plugins')).toBeNull();
     await userEvent.click(screen.getByRole('switch', { name: 'Show available plugins' }));
@@ -189,13 +336,14 @@ describe('PluginsSettings available and marketplaces', () => {
 
 describe('PluginsSettings locales', () => {
   it('DW_3_5 every locale carries the strings this tab added', () => {
-    const keys = ['empty', 'loadFailed', 'toggleFailed', 'toggleLabel', 'version', 'details', 'hideDetails', 'detailsFailed', 'tokens', 'showAvailable', 'availableTitle', 'search', 'availableNone', 'availableMore'];
+    const keys = ['availableFailed', 'empty', 'loadFailed', 'toggleFailed', 'toggleLabel', 'version', 'details', 'hideDetails', 'detailsFailed', 'tokens', 'showAvailable', 'availableTitle', 'search', 'availableNone', 'availableMore'];
     const entries = Object.entries(resources);
     expect(entries).toHaveLength(12);
     for (const [locale, bundle] of entries) {
-      const s = bundle.settings as { nav: Record<string, string>; customize: { plugins: Record<string, any> } };
+      const s = bundle.settings as { nav: Record<string, string>; customize: { notConnected: string; plugins: Record<string, any> } };
       expect(s.nav.plugins, `${locale} nav.plugins`).toBeTruthy();
       for (const k of keys) expect(s.customize.plugins[k], `${locale} plugins.${k}`).toBeTruthy();
+      expect(s.customize.notConnected, `${locale} notConnected`).toBeTruthy();
       for (const k of ['title', 'empty', 'failed']) expect(s.customize.plugins.marketplaces[k], `${locale} marketplaces.${k}`).toBeTruthy();
     }
   });

@@ -65,7 +65,22 @@ describe('useHooks', () => {
     await waitFor(() => expect(mockSend.mock.calls.filter(([t]) => t === MessageType.GET_HOOKS)).toHaveLength(2));
   });
 
-  it('setDisableAllHooks writes to the user scope', async () => {
+  it('DW_2_5 setDisableAllHooks writes to the scope it is given', async () => {
+    const { result } = renderHook(() => useHooks('/p'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await result.current.setDisableAllHooks(false, 'project');
+    expect(mockSend).toHaveBeenCalledWith(MessageType.SAVE_HOOKS, { scope: 'project', disableAllHooks: false, workingDir: '/p' });
+  });
+
+  it('DW_2_8 reports isConnected and refresh re-reads', async () => {
+    const { result } = renderHook(() => useHooks('/p'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isConnected).toBe(true);
+    result.current.refresh();
+    await waitFor(() => expect(mockSend.mock.calls.filter(([t]) => t === MessageType.GET_HOOKS)).toHaveLength(2));
+  });
+
+  it('setDisableAllHooks writes to the user scope by default', async () => {
     const { result } = renderHook(() => useHooks('/p'), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     await result.current.setDisableAllHooks(true);

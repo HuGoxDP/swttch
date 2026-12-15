@@ -13,10 +13,12 @@ export interface UseHooksResult {
   data: GetHooksResponse | null;
   isLoading: boolean;
   error: string | null;
+  isConnected: boolean;
+  refresh: () => void;
   /** Write the scope's whole `hooks` object. Rejects with the backend's reason when the save is refused. */
   saveHooks: (scope: HookScope, hooks: Record<string, unknown[]>) => Promise<void>;
-  /** Switch every hook off or on (written to the user file). Rejects with the backend's reason. */
-  setDisableAllHooks: (disabled: boolean) => Promise<void>;
+  /** Switch every hook off or on in the file `scope` names (default user). Rejects with the backend's reason. */
+  setDisableAllHooks: (disabled: boolean, scope?: HookScope) => Promise<void>;
 }
 
 /** GET_HOOKS / SAVE_HOOKS for the Settings > Customize > Hooks tab. A save re-reads the list. */
@@ -51,12 +53,17 @@ export function useHooks(workingDir: string | null | undefined): UseHooksResult 
   );
 
   const saveHooks = useCallback((scope: HookScope, hooks: Record<string, unknown[]>) => write({ scope, hooks }), [write]);
-  const setDisableAllHooks = useCallback((disabled: boolean) => write({ scope: 'user', disableAllHooks: disabled }), [write]);
+  const setDisableAllHooks = useCallback(
+    (disabled: boolean, scope: HookScope = 'user') => write({ scope, disableAllHooks: disabled }),
+    [write],
+  );
 
   return {
     data: query.data ?? null,
     isLoading: query.isLoading,
     error: query.error?.message ?? null,
+    isConnected,
+    refresh: () => void query.refetch(),
     saveHooks,
     setDisableAllHooks,
   };

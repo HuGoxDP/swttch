@@ -923,7 +923,8 @@
       "on": "測試模式已開啟",
       "off": "測試模式已關閉",
       "revoke": "撤銷",
-      "grant": "授予"
+      "grant": "授予",
+      "failed": "無法變更測試模式：{{error}}"
     },
     "deactivated": {
       "title": "本裝置已關閉贊助功能",
@@ -1006,6 +1007,8 @@
     "retry": "重試",
     "refresh": "重新整理",
     "loading": "載入中…",
+    "notConnected": "未連線。重新連線後即可載入此分頁。",
+    "saveFailed": "無法儲存：{{error}}",
     "skills": {
       "empty": "未載入任何技能"
     },
@@ -1026,6 +1029,8 @@
       "edit": "編輯",
       "openFailed": "無法開啟 {{path}}",
       "saveFailed": "無法儲存鉤子：{{error}}",
+      "notFound": "此鉤子已在磁碟上變更。請重新整理清單後再試。",
+      "loadFailed": "無法載入鉤子：{{error}}",
       "unreadable": "無法讀取 {{file}}（{{reason}}）。此處僅顯示，不會修改。",
       "source": {
         "user": "使用者",
@@ -1036,7 +1041,10 @@
       },
       "disableAll": {
         "label": "停用所有鉤子",
-        "description": "關閉所有鉤子但不刪除。儲存至使用者設定。"
+        "description": "關閉所有鉤子但不刪除。",
+        "scope": "儲存至",
+        "source": "由{{source}}設定指定",
+        "managed": "由受管設定指定，無法在此變更。"
       },
       "delete": {
         "title": "刪除鉤子",
@@ -1074,6 +1082,7 @@
       "details": "詳細資料",
       "hideDetails": "隱藏詳細資料",
       "detailsFailed": "無法載入詳細資料：{{error}}",
+      "availableFailed": "無法載入可用外掛程式：{{error}}",
       "tokens": "每個工作階段約增加 {{tokens}} 個權杖",
       "showAvailable": "顯示可用的外掛程式",
       "availableTitle": "可用的外掛程式",

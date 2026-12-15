@@ -92,7 +92,7 @@ export interface UseSponsorStatusResult {
   checkByInstall: () => Promise<boolean>;
   /** Whether the local test sponsorship is on. */
   testSponsor: boolean;
-  /** Turn the local test sponsorship on or off. */
+  /** Turn the local test sponsorship on or off. Rejects with the backend's reason when it refuses. */
   setTestSponsor: (on: boolean) => Promise<void>;
 }
 
@@ -179,7 +179,8 @@ export function useSponsorStatus(): UseSponsorStatusResult {
 
   const setTestSponsor = useCallback(
     async (on: boolean) => {
-      await send(MessageType.SET_TEST_SPONSOR, { on });
+      const ack = (await send(MessageType.SET_TEST_SPONSOR, { on })) as { status?: string; error?: string } | undefined;
+      if (ack?.status !== 'ok') throw new Error(ack?.error ?? 'Failed to change test mode');
       invalidate();
     },
     [send, invalidate],

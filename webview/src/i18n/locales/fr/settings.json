@@ -927,7 +927,8 @@
       "on": "Le mode test est activé",
       "off": "Le mode test est désactivé",
       "revoke": "Révoquer",
-      "grant": "Accorder"
+      "grant": "Accorder",
+      "failed": "Impossible de changer le mode test : {{error}}"
     },
     "deactivated": {
       "title": "Le soutien est désactivé sur cet appareil",
@@ -1010,6 +1011,8 @@
     "retry": "Réessayer",
     "refresh": "Actualiser",
     "loading": "Chargement…",
+    "notConnected": "Non connecté. Reconnectez-vous pour charger cet onglet.",
+    "saveFailed": "Impossible d’enregistrer : {{error}}",
     "skills": {
       "empty": "Aucun skill chargé"
     },
@@ -1030,6 +1033,8 @@
       "edit": "Modifier",
       "openFailed": "Impossible d’ouvrir {{path}}",
       "saveFailed": "Impossible d’enregistrer les hooks : {{error}}",
+      "notFound": "Ce hook a changé sur le disque. Rechargez la liste et réessayez.",
+      "loadFailed": "Impossible de charger les hooks : {{error}}",
       "unreadable": "{{file}} est illisible ({{reason}}). Il est affiché ici et laissé intact.",
       "source": {
         "user": "Utilisateur",
@@ -1040,7 +1045,10 @@
       },
       "disableAll": {
         "label": "Désactiver tous les hooks",
-        "description": "Désactive tous les hooks sans en supprimer. Enregistré dans vos paramètres utilisateur."
+        "description": "Désactive tous les hooks sans en supprimer.",
+        "scope": "Enregistrer dans",
+        "source": "Défini par les paramètres : {{source}}",
+        "managed": "Défini par les paramètres gérés. Impossible de le modifier ici."
       },
       "delete": {
         "title": "Supprimer le hook",
@@ -1078,6 +1086,7 @@
       "details": "Détails",
       "hideDetails": "Masquer les détails",
       "detailsFailed": "Impossible de charger les détails : {{error}}",
+      "availableFailed": "Impossible de charger les plugins disponibles : {{error}}",
       "tokens": "Ajoute environ {{tokens}} jetons à chaque session",
       "showAvailable": "Afficher les plugins disponibles",
       "availableTitle": "Plugins disponibles",

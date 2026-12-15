@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { resources } from '@/i18n/config';
 
 const h = vi.hoisted(() => ({
@@ -101,6 +101,32 @@ describe('OutputStylesSettings', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Learning' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(h.updateSetting).toHaveBeenCalledWith('outputStyle', 'Learning');
+  });
+
+  it('DW_2_6 a failed save shows the reason on the row, with no unhandled rejection', async () => {
+    h.updateSetting.mockRejectedValue(new Error('disk full'));
+    render(<OutputStylesSettings />);
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('option', { name: 'Learning' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save: disk full');
+  });
+
+  it('DW_2_6 the failed-save error is cleared when the scope tab changes, and by the next good save', async () => {
+    h.updateSetting.mockRejectedValueOnce(new Error('disk full')).mockResolvedValue(undefined);
+    const { rerender } = render(<OutputStylesSettings />);
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('option', { name: 'Learning' }));
+    await screen.findByRole('alert');
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('option', { name: 'default' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    h.updateSetting.mockRejectedValueOnce(new Error('again'));
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('option', { name: 'Learning' }));
+    await screen.findByRole('alert');
+    h.scope = 'project';
+    rerender(<OutputStylesSettings />);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
   it('a saved style that is no longer available is shown as missing and can be replaced', () => {

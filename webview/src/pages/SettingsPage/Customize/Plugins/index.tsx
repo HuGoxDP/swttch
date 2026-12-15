@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { useWorkingDir } from '@/contexts/WorkingDirContext';
 import { usePlugins } from '@/hooks/queries/usePlugins';
 import { useTranslation } from '@/i18n';
@@ -7,7 +8,7 @@ import { SettingRow } from '../../common';
 import { MarketplacesSection } from './MarketplacesSection';
 import { PluginDetailsCard } from './PluginDetailsCard';
 import { PluginRow } from './PluginRow';
-import { filterAvailable, readPlugins } from './pluginsModel';
+import { collapseById, filterAvailable, pluginRowKey, readPlugins, toggleScope, type InstalledPlugin } from './pluginsModel';
 
 /** The CLI can list thousands of available plugins; showing them all would freeze the tab, so the list is searched and capped. */
 export const AVAILABLE_SHOWN = 50;
@@ -18,11 +19,34 @@ export function PluginsSettings() {
   const { workingDirectory } = useWorkingDir();
   const [showAvailable, setShowAvailable] = useState(false);
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const { plugins, isLoading, error, refresh, setEnabled } = usePlugins(workingDirectory, showAvailable);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  /** Rows with a save in flight, by row key, holding the state they were switched to. Dropping an entry reverts the switch to the saved state. */
+  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const { plugins, isLoading, error, isConnected, scopeSupported, refresh, available: availableRead, setEnabled } = usePlugins(
+    workingDirectory,
+    showAvailable,
+  );
 
-  const { installed, available } = readPlugins(plugins);
-  const matches = filterAvailable(available, installed, query);
+  const { installed: listed } = readPlugins(plugins);
+  // A CLI without --scope cannot tell two scopes of one plugin apart, so it gets one row per id.
+  const installed = scopeSupported ? listed : collapseById(listed);
+  const matches = filterAvailable(readPlugins(availableRead.data).available, installed, query);
+
+  const toggle = async (plugin: InstalledPlugin, enabled: boolean) => {
+    const key = pluginRowKey(plugin);
+    setPending((m) => new Map(m).set(key, enabled));
+    try {
+      await setEnabled(plugin.id, enabled, toggleScope(plugin, scopeSupported));
+    } catch (err) {
+      toast.error(t('customize.plugins.toggleFailed', { name: plugin.name, error: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setPending((m) => {
+        const next = new Map(m);
+        next.delete(key);
+        return next;
+      });
+    }
+  };
 
   let body;
   if (error) {
@@ -34,6 +58,8 @@ export function PluginsSettings() {
         </button>
       </div>
     );
+  } else if (!isConnected && plugins === null) {
+    body = <p className="text-sm text-text-tertiary">{t('customize.notConnected')}</p>;
   } else if (isLoading || plugins === null) {
     body = <p className="text-sm text-text-tertiary">{t('customize.loading')}</p>;
   } else if (installed.length === 0) {
@@ -41,17 +67,22 @@ export function PluginsSettings() {
   } else {
     body = (
       <ul className="divide-y divide-border-subtle rounded-lg border border-border-default bg-surface-raised">
-        {installed.map((plugin) => (
-          <li key={plugin.id}>
-            <PluginRow
-              plugin={plugin}
-              onToggle={(p, enabled) => setEnabled(p.id, enabled)}
-              detailsOpen={openId === plugin.id}
-              onToggleDetails={(p) => setOpenId(openId === p.id ? null : p.id)}
-            />
-            {openId === plugin.id && <PluginDetailsCard id={plugin.id} workingDir={workingDirectory} />}
-          </li>
-        ))}
+        {installed.map((plugin) => {
+          const key = pluginRowKey(plugin);
+          return (
+            <li key={key}>
+              <PluginRow
+                plugin={plugin}
+                enabled={pending.get(key) ?? plugin.enabled}
+                pending={pending.has(key)}
+                onToggle={(p, enabled) => void toggle(p, enabled)}
+                detailsOpen={openKey === key}
+                onToggleDetails={() => setOpenKey(openKey === key ? null : key)}
+              />
+              {openKey === key && <PluginDetailsCard id={plugin.id} workingDir={workingDirectory} />}
+            </li>
+          );
+        })}
       </ul>
     );
   }
@@ -74,7 +105,16 @@ export function PluginsSettings() {
             aria-label={t('customize.plugins.search')}
             className="mb-2 w-full rounded-md border border-border-default bg-surface-base px-3 py-1.5 text-sm"
           />
-          {matches.length === 0 ? (
+          {availableRead.error ? (
+            <div role="alert" className="text-sm text-state-error-fg">
+              <p className="break-words">{t('customize.plugins.availableFailed', { error: availableRead.error })}</p>
+              <button type="button" onClick={availableRead.refresh} className="mt-2 rounded-md border border-border-default px-3 py-1 hover:bg-surface-raised">
+                {t('customize.retry')}
+              </button>
+            </div>
+          ) : availableRead.isLoading ? (
+            <p className="text-sm text-text-tertiary">{t('customize.loading')}</p>
+          ) : matches.length === 0 ? (
             <p className="text-sm text-text-tertiary">{t('customize.plugins.availableNone')}</p>
           ) : (
             <>

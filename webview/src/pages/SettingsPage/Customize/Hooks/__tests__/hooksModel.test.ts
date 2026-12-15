@@ -6,6 +6,7 @@ import {
   draftOf,
   draftProblem,
   groupByEvent,
+  hookKey,
   hooksAfterAdd,
   hooksAfterDelete,
   hooksAfterEdit,
@@ -112,19 +113,49 @@ describe('add / edit / delete', () => {
   it('edit leaves other entries untouched and in place', () => {
     const other = entry({ raw: { type: 'command', command: 'other' } });
     const out = hooksAfterEdit([other, existing], existing, { ...draft, matcher: '' });
-    expect(out.Stop).toEqual([{ hooks: [other.raw, { type: 'command', command: 'new', statusMessage: 's' }] }]);
+    expect(out!.Stop).toEqual([{ hooks: [other.raw, { type: 'command', command: 'new', statusMessage: 's' }] }]);
   });
 
   it('edit can switch a command hook to a prompt hook', () => {
     const out = hooksAfterEdit([existing], existing, { ...draft, type: 'prompt', prompt: 'p' });
-    expect(out.Stop[0]).toMatchObject({ hooks: [{ type: 'prompt', prompt: 'p', statusMessage: 's' }] });
-    expect((out.Stop[0] as { hooks: Array<Record<string, unknown>> }).hooks[0]).not.toHaveProperty('command');
+    expect(out!.Stop[0]).toMatchObject({ hooks: [{ type: 'prompt', prompt: 'p', statusMessage: 's' }] });
+    expect((out!.Stop[0] as { hooks: Array<Record<string, unknown>> }).hooks[0]).not.toHaveProperty('command');
   });
 
   it('delete removes one hook and the event when it was the last', () => {
     expect(hooksAfterDelete([existing], existing)).toEqual({});
     const other = entry({ raw: { type: 'command', command: 'other' } });
     expect(hooksAfterDelete([existing, other], existing)).toEqual({ Stop: [{ hooks: [other.raw] }] });
+  });
+
+  it('DW_2_4 edit and delete still apply after a refetch: fresh objects with the same file, event and raw match', () => {
+    const other = entry({ raw: { type: 'command', command: 'other' } });
+    const refetched = [structuredClone(other), structuredClone(existing)];
+    expect(hooksAfterDelete(refetched, existing)).toEqual({ Stop: [{ hooks: [other.raw] }] });
+    expect(hooksAfterEdit(refetched, existing, { ...draft, matcher: 'Bash' })!.Stop).toHaveLength(2);
+  });
+
+  it('DW_2_4 edit and delete return null when no entry matches, so nothing can be written', () => {
+    const gone = entry({ raw: { type: 'command', command: 'removed meanwhile' } });
+    expect(hooksAfterDelete([existing], gone)).toBeNull();
+    expect(hooksAfterEdit([existing], gone, draft)).toBeNull();
+    expect(hooksAfterDelete([], existing)).toBeNull();
+    // same raw in another file or event is another hook
+    expect(hooksAfterDelete([entry({ file: '/other.json', raw: existing.raw })], existing)).toBeNull();
+    expect(hooksAfterDelete([entry({ event: 'Start', raw: existing.raw })], existing)).toBeNull();
+  });
+
+  it('an exact duplicate is removed once, not both', () => {
+    const twin = structuredClone(existing);
+    expect(hooksAfterDelete([existing, twin], existing)).toEqual({ Stop: [{ matcher: 'Bash', hooks: [existing.raw] }] });
+  });
+
+  it('hookKey differs by matcher group, file, event and raw', () => {
+    const a = entry({ raw: { type: 'command', command: 'x' } });
+    expect(hookKey(a)).toBe(hookKey(structuredClone(a)));
+    for (const other of [entry({ file: '/f' }), entry({ event: 'Stop2' }), entry({ matcher: 'Bash' }), entry({ raw: { type: 'command', command: 'y' } })]) {
+      expect(hookKey(other)).not.toBe(hookKey(a));
+    }
   });
 
   it('delete keeps other-scope entries out of the result', () => {
