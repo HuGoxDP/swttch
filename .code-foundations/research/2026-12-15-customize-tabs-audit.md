@@ -1,0 +1,185 @@
+# Audit: Customize tabs (Hooks, Plugins, Output styles, Token budget) and the Sponsor switch
+
+Date: 2026-12-15. Code at `main` 2e5f534d. Read-only static audit, nothing executed.
+
+**Scope:** `webview/src/pages/SettingsPage/Customize/{Hooks,Plugins,OutputStyles,TokenBudget}`, `Sponsor/TestSponsorToggle.tsx`, and the backend `features/{hooks,plugins,test-sponsor}.ts`.
+
+**Checked and fine:**
+- i18n keys exist in all 12 locales.
+- The backend validates input, uses argv arrays and writes atomically.
+- Theme tokens are used, with no hardcoded colors.
+
+## Behavior (B)
+
+- **B1.** `Plugins/index.tsx:22` and `hooks/queries/usePlugins.ts:44`
+  - **Problem:**
+    - The query key includes `showAvailable`, so turning "Show available" on replaces the installed list with "Loading…" for up to 60 s. Turning it off flashes again.
+    - `openId` stays set.
+    - Every toggle invalidates the slow `--available` query too.
+  - **Fix:**
+    - Split the installed and available queries, or use `placeholderData: keepPreviousData`.
+    - Invalidate only the installed key.
+- **B2.** `Plugins/index.tsx:48` and `Plugins/PluginRow.tsx:35-41`
+  - **Problem:**
+    - The toggle has no pending state and is not optimistic.
+    - Double clicks resend the same value, and calls race.
+  - **Fix:**
+    - Keep a pending set and pass `disabled` to `ToggleSwitch`.
+    - Show the new value optimistically and revert on error.
+- **B3.** `Hooks/DisableAllHooksRow.tsx:17-23`
+  - **Problem:** No busy state, so overlapping saves are possible.
+  - **Fix:** Add a busy state and `disabled={busy}`.
+- **B4.** `backend/src/core/features/hooks.ts:161` and `hooks/queries/useHooks.ts:62`
+  - **Problem:**
+    - `disableAllHooks` shows the effective value, but the switch always writes to the user file.
+    - When a project, local or managed layer sets the value, toggling does nothing visible.
+  - **Fix:**
+    - Return the winning layer, as `disableAllHooksSource`.
+    - When the winning layer is not the user file, show a note and the source, and let the user choose the scope, or disable the switch for managed.
+- **B5.** `Hooks/index.tsx:42-48` and `Hooks/hooksModel.ts:128,134`
+  - **Problem:**
+    - Edit and delete match entries by object identity.
+    - After a refetch no entry matches, so the file is rewritten unchanged and success is reported.
+  - **Fix:**
+    - Match on a stable key: file + event + `JSON.stringify(raw)`, the same as the list key at `index.tsx:123`.
+    - Show an error when nothing matched.
+- **B6.** `Sponsor/TestSponsorToggle.tsx:14-21` and `hooks/queries/useSponsorStatus.ts:181`
+  - **Problem:**
+    - `try/finally` has no `catch`, so rejections go unhandled.
+    - An ACK with `status:'error'` is ignored.
+  - **Fix:**
+    - Make `setTestSponsor` throw when `status !== 'ok'`.
+    - Catch the error and show it.
+- **B7.** `Plugins/index.tsx:45`
+  - **Problem:**
+    - The list is keyed on `plugin.id`, but the same plugin can appear once per scope.
+    - That produces duplicate keys and breaks `openId` and the toggle.
+  - **Fix:**
+    - Key on id + scope.
+    - Pass the scope to the CLI when toggling (`--scope`, if the CLI supports it), or collapse the duplicates.
+- **B8.** `OutputStyles/OutputStyleRow.tsx:30-37`
+  - **Problem:** `void updateSetting(...)` has no `.catch`, and its no-project check duplicates the one in `useScopedSave`.
+  - **Fix:** Use the shared `useScopedSave` from the Token budget tab.
+- **B9.** `TokenBudget/EconomyRows.tsx:39-45,91-110`
+  - **Problem:**
+    - Errors other than "no project" are hidden.
+    - The error is not cleared when the scope tab changes.
+  - **Fix:**
+    - Surface the save errors.
+    - Clear the error when the scope changes.
+- **B10.** `TokenBudget/EconomyRows.tsx:56,122`
+  - **Problem:**
+    - `useEffect(() => setDraft(stored))` overwrites the user's typing whenever a refetch arrives.
+    - Enter followed by blur saves twice.
+    - An invalid draft stays on screen with a stale error.
+  - **Fix:**
+    - Reset the draft only when the field is not focused.
+    - Skip the save when the value is unchanged.
+    - On reject, restore the stored value and clear the error.
+- **B11.** `Plugins/index.tsx:37` and `Hooks/index.tsx:74`
+  - **Problem:** With the bridge disconnected, the query is disabled and the tab shows "Loading…" forever.
+  - **Fix:** Show a "not connected" state.
+- **B12.** `Hooks/index.tsx:103-113`
+  - **Problem:** "Add" is disabled only on `!data`, not on error.
+  - **Fix:** Handle the error state consistently.
+
+## Visual and accessibility (V)
+
+The reference pages are:
+- `General/**` (e.g. `General/Basics/index.tsx`), `Appearance/**` and `Model/**`;
+- `Customize/ContextListTab.tsx`;
+- the MCP manager in `webview/src/components/McpModal/**`;
+- the shared `SettingSection` and `SettingRow`;
+- `webview/src/pages/SettingsPage/CLAUDE.md`.
+
+- **V1.** `Plugins/PluginRow.tsx:22` and `Plugins/index.tsx:43-45`
+  - **Problem:**
+    - The `SettingRow`s sit in a hand-made `ul.rounded-lg` with no `px-5`, so the content touches the edges.
+    - The row's `py-4` and `border-b` double up with `divide-y`.
+  - **Fix:** Wrap the rows in `<SettingSection>`.
+- **V2.** `TokenBudget/index.tsx:36-41`, `Hooks/index.tsx:119` and `Plugins/index.tsx:63`
+  - **Problem:** Bare `SettingRow`s with no card.
+  - **Fix:** Wrap them in `<SettingSection>` the way `General/Basics` does.
+- **V3.** `Sponsor/TestSponsorToggle.tsx:23-36` and `Sponsor/index.tsx:170`
+  - **Problem:**
+    - A custom dashed card with a plain button.
+    - No `role="switch"` or `aria-checked`, the label flips between states, and the icon is not `aria-hidden`.
+  - **Fix:**
+    - Use `SettingRow` with `ToggleSwitch` and a fixed `ariaLabel`.
+    - Mark the icon `aria-hidden`.
+    - **Keep the switch always visible.** This is a deliberate feature of the fork, so do not gate it.
+- **V4.** `Hooks/HookForm.tsx:16,92-93` and `Hooks/HookEntryRow.tsx:18`
+  - **Problem:**
+    - Raw `select`, `input` and `textarea` with their own classes, plus plain buttons.
+    - The native `select` popup ignores the theme.
+  - **Fix:**
+    - Use the shared `Select`.
+    - Use one shared input class (`bg-surface-overlay border-border-default rounded-lg px-3 py-1.5`) and one button style.
+    - Give the form the card styling.
+- **V5.** `Hooks/HookForm.tsx:46-86`
+  - **Problem:**
+    - The labels are cramped.
+    - The error has no `aria-invalid` or `aria-describedby`.
+    - No focus management, and no "saving" state.
+  - **Fix:**
+    - Lay the form out properly.
+    - Autofocus the first field and return focus on cancel.
+    - Add a saving state.
+- **V6.** `Hooks/HookEntryRow.tsx:21-51`
+  - **Problem:** At 380–450 px the action buttons squeeze the text to a sliver.
+  - **Fix:**
+    - Stack the layout or wrap the actions.
+    - Match the card padding.
+- **V7.** `Hooks/HookEntryRow.tsx:30,38-39`
+  - **Problem:**
+    - A long command has unlimited height.
+    - The raw `entry.type` is untranslated.
+    - The source badge is custom.
+  - **Fix:**
+    - Add `line-clamp-3` with a `title` and an expand control.
+    - Translate the type.
+    - Use `SettingBadge`.
+- **V8.** `Hooks/index.tsx:114-118`
+  - **Problem:**
+    - Long Windows paths in the unreadable-file alert do not wrap.
+    - The message is repeated in the form.
+  - **Fix:**
+    - Use `break-all`.
+    - Show the message once.
+- **V9.** `OutputStyles/index.tsx:30`
+  - **Problem:** `ml-2` breaks right-to-left layout.
+  - **Fix:** Use `ms-2`, which follows ar and fa.
+- **V10.** `OutputStyles/index.tsx:25-37`
+  - **Problem:** A custom read-only list that duplicates the dropdown, with mismatched padding and outside any card.
+  - **Fix:** Remove it, or move it into the `SettingSection`.
+- **V11.** `TokenBudget/EconomyRows.tsx:23-24`
+  - **Problem:** The fixed `w-56` input overflows in a narrow panel. The `md:` breakpoint follows the viewport, not the panel.
+  - **Fix:** Use `w-full max-w-56`.
+- **V12.** `TokenBudget/EconomyRows.tsx:195-215`
+  - **Problem:** One `Select` per model inside a `SettingRow` child column overflows with many models or long names.
+  - **Fix:** Give it its own full-width list inside the section.
+- **V13.** `TokenBudget/index.tsx:29-34` and `BudgetBreakdown.tsx:11-22`
+  - **Problem:**
+    - The heading and the "Refresh" link are custom. `ContextListTab.tsx:140-150` uses an `ArrowPathIcon` button with an `aria-label` and a spin.
+    - The breakdown section has a `text-sm` h3 instead of the `SettingSection` h2.
+    - The native `<progress>` ignores the theme.
+  - **Fix:**
+    - Match the `ContextListTab` refresh button.
+    - Use a section heading.
+    - Use a div bar with `bg-accent-primary`.
+- **V14.** `Plugins/index.tsx:68-76`, `MarketplacesSection.tsx:34` and `PluginDetailsCard.tsx:24-28`
+  - **Problem:**
+    - Section headings are `h3 text-sm text-text-secondary`, while the other pages use the h2 from `SettingSection`.
+    - The search input uses its own class and has no clear control.
+  - **Fix:**
+    - Use the section headings.
+    - Use the shared input class.
+- **V15.** `Plugins/PluginRow.tsx:26-34` and `Plugins/index.tsx:32`
+  - **Problem:**
+    - The Details and Retry buttons are inconsistent and have no `focus-visible` ring.
+    - `aria-controls` is missing.
+    - The raw `scope` is untranslated.
+  - **Fix:** Use a consistent button style with a focus ring, add `aria-controls`, and translate the scope.
+- **V16.** `Plugins/index.tsx:83-87`
+  - **Problem:** The available rows are not actionable and nothing explains that.
+  - **Fix:** Add a note that installing is done through the CLI.
